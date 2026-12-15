@@ -1,5 +1,6 @@
 node_modules/
 data/
+Default/
 *.log
 
 # Chrome profile leftovers (profiles live in data/, never in the repo)
