@@ -95,6 +95,7 @@ function signInForm(){
 
 // ---------- panel
 function statusPill(c){
+ if(c.pending)return '<span class="pill pend"><span class="dot"></span>Waiting for you</span>';
  if(!c.enabled)return '<span class="pill off"><span class="dot"></span>App stopped</span>';
  if(c.running)return '<span class="pill on"><span class="dot"></span>App running</span>';
  if(c.failures)return '<span class="pill warn"><span class="dot"></span>Not starting</span>';
@@ -108,12 +109,15 @@ function usedText(c){
 function rowHtml(c){
  return '<tr data-id="'+esc(c.id)+'">'+
   '<td><div class="nm">'+esc(c.name)+'</div><div class="sub">Created '+fmt(c.createdAt)+'</div></td>'+
-  '<td>'+esc(c.user)+(c.hasPassword?'':' <span class="pill warn">no password</span>')+'</td>'+
+  '<td>'+(c.phone?'<div class="who">'+esc(c.phone)+'</div><div class="sub">'+esc(c.user)+'</div>':'<div class="sub">'+esc(c.user)+'</div>')+
+   (c.hasPassword?'':' <span class="pill warn">no password</span>')+'</td>'+
   '<td><div class="lim"><span class="lbl">max</span><input class="num" type="number" min="0" max="100" step="1" value="'+esc(c.accountLimit)+'" data-lim="'+esc(c.id)+'" title="LinkedIn accounts this client may add"></div>'+usedText(c)+'</td>'+
   '<td><label class="sw"><input type="checkbox" data-id="'+esc(c.id)+'"'+(c.enabled?' checked':'')+'><span class="tr"></span><span class="lbl">'+(c.enabled?'On':'Off')+'</span></label>'+
+   (c.pending?'<div class="sub" style="margin-top:5px">New sign-up</div>':'')+
    '<div class="sub" style="margin-top:6px" id="st-'+esc(c.id)+'">'+statusPill(c)+'</div></td>'+
   '<td>'+fmt(c.lastLoginAt)+'</td>'+
   '<td class="r"><div class="acts">'+
+   (c.pending?'<button class="btn-o go" data-act="activate" data-id="'+esc(c.id)+'">Activate</button>':'')+
    '<button class="btn-o" data-act="edit" data-id="'+esc(c.id)+'">Edit</button>'+
    '<button class="btn-o" data-act="restart" data-id="'+esc(c.id)+'"'+(c.enabled?'':' disabled style="opacity:.5;cursor:default"')+'>Restart</button>'+
    '<button class="btn-o danger" data-act="del" data-id="'+esc(c.id)+'">Delete</button>'+
@@ -122,18 +126,20 @@ function rowHtml(c){
 }
 function render(){
  var clients=state.clients||[];
+ var pending=clients.filter(function(c){return c.pending;}).length;
  whoami.textContent=state.admin?state.admin.user:'';
  outBtn.hidden=false;pwBtn.hidden=false;
  main.innerHTML='';
  var signin=location.origin+'/login';
  var table=clients.length
-  ? '<table class="tbl"><thead><tr><th>Client</th><th>Username</th><th>Accounts</th><th>Status</th><th>Last sign-in</th><th class="r">Actions</th></tr></thead><tbody>'+clients.map(rowHtml).join('')+'</tbody></table>'
+  ? '<table class="tbl"><thead><tr><th>Client</th><th>Contact / login</th><th>Accounts</th><th>Status</th><th>Last sign-in</th><th class="r">Actions</th></tr></thead><tbody>'+clients.map(rowHtml).join('')+'</tbody></table>'
   : '<div class="empty">No clients yet. Add the first one.</div>';
  main.appendChild(el(
   '<div>'+
-   '<div class="head"><h1>Clients <span style="color:#8a93a0;font-weight:500;font-size:13px">('+clients.length+')</span></h1>'+
+   '<div class="head"><h1>Clients <span style="color:#8a93a0;font-weight:500;font-size:13px">('+clients.length+')</span>'+
+    (pending?'<span class="pill pend" style="margin-left:10px;vertical-align:3px">'+pending+' waiting to be activated</span>':'')+'</h1>'+
     '<button class="btn sm" id="addBtn"><i class="bi bi-plus-lg"></i> Add client</button></div>'+
-   '<p class="hint">Each client signs in at <b>'+esc(signin)+'</b> with their own account, and gets their own LinkedIn accounts and their own Chrome profile folder. Switching a client off stops their app and any campaign it is running. <b>LinkedIn accounts</b> is the most each client may add; changing it applies to their next add, and accounts they already have keep working.</p>'+
+   '<p class="hint">People can create their own account at <b>'+esc(signin)+'</b>; a new sign-up stays switched off until you activate it. Switching a client off stops their app and any campaign it is running. <b>Accounts</b> is the most LinkedIn accounts a client may add; accounts they already have keep working.</p>'+
    '<div class="panel">'+table+'</div>'+
    '<p class="hint" style="margin-top:14px;font-size:11px">LeadBridge '+esc(state.version||'')+'</p>'+
   '</div>'));
@@ -145,7 +151,7 @@ function refresh(){
  if(!state)return;
  if(document.querySelector('dialog[open]'))return;
  api('/api/admin/state').then(function(s){
-  function sig(list){return JSON.stringify((list||[]).map(function(c){return [c.id,c.enabled,c.running,c.failures,c.lastLoginAt,c.name,c.user,c.hasPassword,c.accountLimit,c.accountsUsed];}));}
+  function sig(list){return JSON.stringify((list||[]).map(function(c){return [c.id,c.enabled,c.pending,c.running,c.failures,c.lastLoginAt,c.name,c.user,c.phone,c.email,c.hasPassword,c.accountLimit,c.accountsUsed];}));}
   var before=sig(state.clients),after=sig(s.clients);
   state=s;
   if(before!==after)render();
@@ -221,6 +227,14 @@ main.addEventListener('click',function(ev){
  var c=clientById(b.dataset.id);
  if(!c)return;
  if(b.dataset.act==='edit')openEdit(c);
+ if(b.dataset.act==='activate'){
+  b.disabled=true;b.textContent='Activating…';
+  api('/api/admin/clients/activate',{id:c.id}).then(function(j){
+   var i=(state.clients||[]).findIndex(function(x){return x.id===c.id;});
+   if(i>=0)state.clients[i]=j.client;
+   render();
+  }).catch(function(e){b.disabled=false;b.textContent='Activate';window.alert(e.message);});
+ }
  if(b.dataset.act==='del')openDel(c);
  if(b.dataset.act==='restart'){
   b.disabled=true;b.textContent='Restarting…';

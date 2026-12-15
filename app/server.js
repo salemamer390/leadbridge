@@ -79,6 +79,33 @@ app.get('/admin',(req,res)=>sendPage(res,'admin.html'));
 app.get('/logout',(req,res)=>{A.dropSession(req.cookies[COOKIE]);setSid(res,'',0);res.redirect('/login');});
 app.get('/healthz',(req,res)=>res.json({ok:true}));
 
+// ---------- self sign-up (public): the account waits, switched off, for the admin
+const signupHits=new Map();
+function signupAllowed(ip){
+ const now=Date.now();
+ const a=(signupHits.get(ip)||[]).filter(t=>now-t<3600e3);
+ signupHits.set(ip,a);
+ return a.length<5;
+}
+function noteSignup(ip){
+ const a=signupHits.get(ip)||[];
+ a.push(Date.now());
+ signupHits.set(ip,a);
+}
+
+app.post('/api/signup',express.json({limit:'16kb'}),actionGuard,(req,res)=>{
+ const ip=String(req.ip||'');
+ if(!A.adminExists())return res.status(409).json({error:'This LeadBridge is not set up yet.'});
+ if(!signupAllowed(ip))return res.status(429).json({error:'Too many sign-ups from this computer. Try again later.'});
+ try{
+  const b=req.body||{};
+  if(b.password2!==undefined&&String(b.password)!==String(b.password2))throw Error('The two passwords do not match.');
+  const c=A.createSignup({name:b.name,phone:b.phone,email:b.email,password:b.password});
+  noteSignup(ip);
+  res.json({ok:true,user:c.user,name:c.name});
+ }catch(e){res.status(400).json({error:e.message});}
+});
+
 // ---------- sign in / out
 app.get('/api/session',(req,res)=>{
  const adminExists=A.adminExists();
@@ -105,6 +132,7 @@ app.post('/api/login',express.json({limit:'8kb'}),actionGuard,(req,res)=>{
  if(who.role==='client'){
   const c=A.getClient(who.clientId);
   if(!c)return res.status(403).json({error:'This account no longer exists.'});
+  if(c.pending)return res.status(403).json({error:'Your account is waiting for the administrator to activate it.'});
   if(!c.enabled)return res.status(403).json({error:'This account is switched off. Contact the administrator.'});
   A.touchLogin(c.id);
   setSid(res,A.newSession({role:'client',clientId:c.id,user:c.user}),SESSION_MAX);
@@ -163,6 +191,16 @@ app.post('/api/admin/clients/update',express.json({limit:'16kb'}),actionGuard,ad
   const b=req.body||{};
   const c=A.updateClient({id:String(b.id||''),name:b.name,password:b.password||undefined,accountLimit:b.accountLimit});
   RUN.setLimit(c.id,A.limitOf(c));
+  res.json({ok:true,client:{...A.view(c),...RUN.status(c.id),accountsUsed:RUN.accountsUsed(c.id)}});
+ }catch(e){res.status(400).json({error:e.message});}
+});
+
+// Approve a self sign-up: from here the client can sign in and add accounts.
+app.post('/api/admin/clients/activate',express.json({limit:'16kb'}),actionGuard,adminOnly,async(req,res)=>{
+ try{
+  const c=A.activateClient(String((req.body||{}).id||''));
+  RUN.setLimit(c.id,A.limitOf(c));
+  try{await RUN.ensure(c.id);}catch(e){/* shown as not running in the panel */}
   res.json({ok:true,client:{...A.view(c),...RUN.status(c.id),accountsUsed:RUN.accountsUsed(c.id)}});
  }catch(e){res.status(400).json({error:e.message});}
 });
