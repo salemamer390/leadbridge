@@ -9,8 +9,8 @@
 </head>
 <body>
 <header class="top">
-  <div class="mark"><i class="bi bi-feather"></i></div>
-  <div><div class="bn">LeadBridge</div><div class="bs">Admin</div></div>
+  <img class="wm" src="/img/leadbridge-wordmark-light.png" alt="LeadBridge">
+  <span class="tag">Admin</span>
   <div class="who">
     <span id="whoami"></span>
     <button class="lnk" id="pwBtn" hidden>Change password</button>
@@ -24,7 +24,7 @@
 <dialog id="dlgAdd">
   <div class="dlg-h"><h2>Add client</h2><p>They sign in with this account on the LeadBridge sign-in page.</p></div>
   <div class="dlg-b">
-    <div class="field"><label for="addName">Client name</label><input id="addName" maxlength="60" placeholder="Company or person"></div>
+    <div class="field"><label for="addName">Client name</label><input id="addName" maxlength="60" placeholder="Company or person"><div class="sub" style="margin-top:5px">Their data folder is named after this.</div></div>
     <div class="field"><label for="addUser">Username</label><input id="addUser" maxlength="32" autocapitalize="none" spellcheck="false" placeholder="letters, numbers, dot, dash"></div>
     <div class="field"><label for="addPass">Password</label><input id="addPass" type="password" autocomplete="new-password"></div>
     <div class="field"><label for="addPass2">Confirm password</label><input id="addPass2" type="password" autocomplete="new-password"></div>

@@ -62,6 +62,7 @@ function errorPage(res,code,title,msg){
 }
 
 // ---------- the outreach pages and their assets (the admin page uses the same icon set)
+app.use('/img',express.static(path.join(paths.ROOT,'public','img')));
 app.use('/vendor/bootstrap-icons',express.static(path.join(paths.ROOT,'public','vendor','bootstrap-icons')));
 app.use('/gate',express.static(GATE,{index:false}));
 
@@ -122,22 +123,32 @@ app.post('/api/login',express.json({limit:'8kb'}),actionGuard,(req,res)=>{
  const key=user.trim().toLowerCase()+'|'+(req.ip||'');
  const left=A.throttleLeft(key);
  if(left)return res.status(429).json({error:'Too many attempts. Try again in '+Math.ceil(left/60)+' minute(s).'});
- const who=A.authenticate(user,pw);
+ const who=A.authenticate(user,pw,'client');
  if(!who){
   A.noteFail(key);
   if(A.needsPassword(user))return res.status(403).json({error:'This account has no password yet. Ask the administrator to set one.'});
   return res.status(401).json({error:'Wrong username or password.'});
  }
  A.clearFails(key);
- if(who.role==='client'){
-  const c=A.getClient(who.clientId);
-  if(!c)return res.status(403).json({error:'This account no longer exists.'});
-  if(c.pending)return res.status(403).json({error:'Your account is waiting for the administrator to activate it.'});
-  if(!c.enabled)return res.status(403).json({error:'This account is switched off. Contact the administrator.'});
-  A.touchLogin(c.id);
-  setSid(res,A.newSession({role:'client',clientId:c.id,user:c.user}),SESSION_MAX);
-  return res.json({role:'client',redirect:'/outreach.html',name:c.name});
- }
+ const c=A.getClient(who.clientId);
+ if(!c)return res.status(403).json({error:'This account no longer exists.'});
+ if(c.pending)return res.status(403).json({error:'Your account is waiting for the administrator to activate it.'});
+ if(!c.enabled)return res.status(403).json({error:'This account is switched off. Contact the administrator.'});
+ A.touchLogin(c.id);
+ setSid(res,A.newSession({role:'client',clientId:c.id,user:c.user}),SESSION_MAX);
+ res.json({role:'client',redirect:'/outreach.html',name:c.name});
+});
+
+// The administrator signs in only here. A client's username and password get the
+// same answer as a wrong one.
+app.post('/api/admin/login',express.json({limit:'8kb'}),actionGuard,(req,res)=>{
+ const user=String((req.body||{}).user||''),pw=String((req.body||{}).password||'');
+ const key='admin|'+user.trim().toLowerCase()+'|'+(req.ip||'');
+ const left=A.throttleLeft(key);
+ if(left)return res.status(429).json({error:'Too many attempts. Try again in '+Math.ceil(left/60)+' minute(s).'});
+ const who=A.authenticate(user,pw,'admin');
+ if(!who){A.noteFail(key);return res.status(401).json({error:'Wrong username or password.'});}
+ A.clearFails(key);
  setSid(res,A.newSession({role:'admin',user:who.user}),SESSION_MAX);
  res.json({role:'admin',redirect:'/admin'});
 });
@@ -161,7 +172,7 @@ app.post('/api/setup',express.json({limit:'8kb'}),actionGuard,(req,res)=>{
 app.get('/api/admin/state',(req,res)=>{
  const s=currentSession(req);
  if(!s||s.role!=='admin')return res.status(401).json({adminExists:A.adminExists(),error:'Sign in as the administrator.'});
- const clients=A.listClients().map(c=>({...c,...RUN.status(c.id),accountsUsed:RUN.accountsUsed(c.id)}));
+ const clients=A.listClients().map(c=>({...c,...RUN.status(c),accountsUsed:RUN.accountsUsed(c)}));
  res.json({admin:{user:s.user},clients,adminExists:true,version:require('../package.json').version});
 });
 
@@ -169,8 +180,8 @@ app.post('/api/admin/clients/create',express.json({limit:'16kb'}),actionGuard,ad
  try{
   const b=req.body||{};
   const c=A.createClient({name:b.name,user:b.user,password:b.password,accountLimit:b.accountLimit});
-  RUN.setLimit(c.id,A.limitOf(c));
-  res.json({ok:true,client:{...A.view(c),...RUN.status(c.id),accountsUsed:RUN.accountsUsed(c.id)}});
+  RUN.setLimit(c,A.limitOf(c));
+  res.json({ok:true,client:{...A.view(c),...RUN.status(c),accountsUsed:RUN.accountsUsed(c)}});
  }catch(e){res.status(400).json({error:e.message});}
 });
 
@@ -179,10 +190,10 @@ app.post('/api/admin/clients/toggle',express.json({limit:'16kb'}),actionGuard,ad
   const id=String((req.body||{}).id||'');
   const on=!!(req.body||{}).enabled;
   const c=A.setEnabled(id,on);
-  RUN.setLimit(id,A.limitOf(c));
-  if(on){try{await RUN.ensure(id);}catch(e){/* the panel shows it is not running; nothing else to do here */}}
+  RUN.setLimit(c,A.limitOf(c));
+  if(on){try{await RUN.ensure(c);}catch(e){/* the panel shows it is not running; nothing else to do here */}}
   else{await RUN.stop(id);}
-  res.json({ok:true,client:{...A.view(c),...RUN.status(id)}});
+  res.json({ok:true,client:{...A.view(c),...RUN.status(c),accountsUsed:RUN.accountsUsed(c)}});
  }catch(e){res.status(400).json({error:e.message});}
 });
 
@@ -190,8 +201,8 @@ app.post('/api/admin/clients/update',express.json({limit:'16kb'}),actionGuard,ad
  try{
   const b=req.body||{};
   const c=A.updateClient({id:String(b.id||''),name:b.name,password:b.password||undefined,accountLimit:b.accountLimit});
-  RUN.setLimit(c.id,A.limitOf(c));
-  res.json({ok:true,client:{...A.view(c),...RUN.status(c.id),accountsUsed:RUN.accountsUsed(c.id)}});
+  RUN.setLimit(c,A.limitOf(c));
+  res.json({ok:true,client:{...A.view(c),...RUN.status(c),accountsUsed:RUN.accountsUsed(c)}});
  }catch(e){res.status(400).json({error:e.message});}
 });
 
@@ -199,9 +210,9 @@ app.post('/api/admin/clients/update',express.json({limit:'16kb'}),actionGuard,ad
 app.post('/api/admin/clients/activate',express.json({limit:'16kb'}),actionGuard,adminOnly,async(req,res)=>{
  try{
   const c=A.activateClient(String((req.body||{}).id||''));
-  RUN.setLimit(c.id,A.limitOf(c));
-  try{await RUN.ensure(c.id);}catch(e){/* shown as not running in the panel */}
-  res.json({ok:true,client:{...A.view(c),...RUN.status(c.id),accountsUsed:RUN.accountsUsed(c.id)}});
+  RUN.setLimit(c,A.limitOf(c));
+  try{await RUN.ensure(c);}catch(e){/* shown as not running in the panel */}
+  res.json({ok:true,client:{...A.view(c),...RUN.status(c),accountsUsed:RUN.accountsUsed(c)}});
  }catch(e){res.status(400).json({error:e.message});}
 });
 
@@ -210,8 +221,8 @@ app.post('/api/admin/clients/limit',express.json({limit:'16kb'}),actionGuard,adm
  try{
   const b=req.body||{};
   const c=A.setAccountLimit(String(b.id||''),b.accountLimit);
-  const written=RUN.setLimit(c.id,A.limitOf(c));
-  res.json({ok:true,written,client:{...A.view(c),...RUN.status(c.id),accountsUsed:RUN.accountsUsed(c.id)}});
+  const written=RUN.setLimit(c,A.limitOf(c));
+  res.json({ok:true,written,client:{...A.view(c),...RUN.status(c),accountsUsed:RUN.accountsUsed(c)}});
  }catch(e){res.status(400).json({error:e.message});}
 });
 
@@ -231,8 +242,8 @@ app.post('/api/admin/clients/restart',express.json({limit:'16kb'}),actionGuard,a
   const c=A.getClient(id);
   if(!c)throw Error('Client not found.');
   if(!c.enabled)throw Error('Switch this client on first.');
-  await RUN.restart(id);
-  res.json({ok:true,client:{...A.view(c),...RUN.status(id)}});
+  await RUN.restart(c);
+  res.json({ok:true,client:{...A.view(c),...RUN.status(c),accountsUsed:RUN.accountsUsed(c)}});
  }catch(e){res.status(400).json({error:e.message});}
 });
 
@@ -256,7 +267,7 @@ app.use(async(req,res)=>{
   return deny(req,res,'This account is switched off. Contact the administrator.','/login?off=1');
  }
  let target;
- try{target=await RUN.ensure(c.id);}
+ try{target=await RUN.ensure(c);}
  catch(e){return errorPage(res,503,'LeadBridge is not running','The app for this account did not start. Try again in a moment, or ask the administrator to restart it.');}
  const headers={};
  for(const [k,v] of Object.entries(req.headers))if(!HOP.has(k.toLowerCase()))headers[k]=v;
@@ -287,6 +298,10 @@ server.on('error',e=>{console.error(e.code==='EADDRINUSE'?'Port '+PORT+' is busy
 function boot(){
  let info={};
  try{info=A.ensureStore();}catch(e){console.error('LeadBridge: could not prepare the data folder: '+e.message);}
+ try{
+  const f=A.ensureFolders();
+  if(f.moved&&f.moved.length)console.log('LeadBridge: client folders named after the client: '+f.moved.join(', ')+'.');
+ }catch(e){console.error('LeadBridge: could not name the client folders: '+e.message);}
  if(info.migrated){
   console.log('LeadBridge: moved the existing data into a client workspace (id '+info.clientId+', username '+info.user+', LinkedIn accounts allowed '+info.accountLimit+').');
   if(info.moved&&info.moved.length)console.log('LeadBridge: moved '+info.moved.join(', ')+'.');
@@ -297,9 +312,9 @@ function boot(){
  // campaigns keep running whether or not the client is looking at the screen.
  (async()=>{
   for(const c of A.listClients()){
-   RUN.setLimit(c.id,c.accountLimit);
-   if(!c.enabled||!RUN.hasData(c.id))continue;
-   try{await RUN.start(c.id);console.log('LeadBridge: started the app for '+c.name+' ('+c.user+').');}
+   RUN.setLimit(c,c.accountLimit);
+   if(!c.enabled||!RUN.hasData(c))continue;
+   try{await RUN.start(c);console.log('LeadBridge: started the app for '+c.name+' ('+c.user+'), folder data/clients/'+c.folder+'.');}
    catch(e){console.error('LeadBridge: the app for '+c.name+' ('+c.user+') did not start: '+e.message);}
   }
  })();

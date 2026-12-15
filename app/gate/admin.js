@@ -34,7 +34,7 @@ function setupForm(){
  main.appendChild(el(
   '<div class="wrap" style="min-height:auto;padding:40px 0">'+
    '<div class="card">'+
-    '<div class="brand"><div class="mark"><i class="bi bi-feather"></i></div><div><div class="bn">LeadBridge</div><div class="bs">Admin</div></div></div>'+
+    '<div class="brand"><img class="wm" src="/img/leadbridge-wordmark.png" alt="LeadBridge"><div class="bs">Admin</div></div>'+
     '<h2>Create the administrator</h2>'+
     '<p class="sub">This account opens the admin panel. It is not a client account and it does not run LinkedIn work.</p>'+
     '<form id="sf" novalidate>'+
@@ -67,7 +67,7 @@ function signInForm(){
  main.appendChild(el(
   '<div class="wrap" style="min-height:auto;padding:40px 0">'+
    '<div class="card">'+
-    '<div class="brand"><div class="mark"><i class="bi bi-feather"></i></div><div><div class="bn">LeadBridge</div><div class="bs">Admin</div></div></div>'+
+    '<div class="brand"><img class="wm" src="/img/leadbridge-wordmark.png" alt="LeadBridge"><div class="bs">Admin</div></div>'+
     '<h2>Administrator sign-in</h2>'+
     '<p class="sub">Only the administrator can open this page.</p>'+
     '<form id="lf" novalidate>'+
@@ -84,8 +84,8 @@ function signInForm(){
   ev.preventDefault();showErr(e,'');
   if(!u.value.trim()||!p.value)return showErr(e,'Enter your username and password.');
   g.disabled=true;g.textContent='Signing in…';
-  api('/api/login',{user:u.value.trim(),password:p.value}).then(function(j){
-   if(j.role!=='admin')throw new Error('That is a client account, not the administrator.');
+  api('/api/admin/login',{user:u.value.trim(),password:p.value}).then(function(j){
+   if(j.role!=='admin')throw new Error('Wrong username or password.');
    load();
   }).catch(function(err){
    g.disabled=false;g.textContent='Sign in';showErr(e,err.message);p.value='';p.focus();
@@ -108,7 +108,8 @@ function usedText(c){
 }
 function rowHtml(c){
  return '<tr data-id="'+esc(c.id)+'">'+
-  '<td><div class="nm">'+esc(c.name)+'</div><div class="sub">Created '+fmt(c.createdAt)+'</div></td>'+
+  '<td><div class="nm" title="Data folder: data\\clients\\'+esc(c.folder||'')+'">'+esc(c.name)+'</div><div class="sub">Created '+fmt(c.createdAt)+'</div>'+
+   (c.folder&&c.folder!==c.name?'<div class="sub">folder: '+esc(c.folder)+'</div>':'')+'</td>'+
   '<td>'+(c.phone?'<div class="who">'+esc(c.phone)+'</div><div class="sub">'+esc(c.user)+'</div>':'<div class="sub">'+esc(c.user)+'</div>')+
    (c.hasPassword?'':' <span class="pill warn">no password</span>')+'</td>'+
   '<td><div class="lim"><span class="lbl">max</span><input class="num" type="number" min="0" max="100" step="1" value="'+esc(c.accountLimit)+'" data-lim="'+esc(c.id)+'" title="LinkedIn accounts this client may add"></div>'+usedText(c)+'</td>'+
@@ -151,7 +152,7 @@ function refresh(){
  if(!state)return;
  if(document.querySelector('dialog[open]'))return;
  api('/api/admin/state').then(function(s){
-  function sig(list){return JSON.stringify((list||[]).map(function(c){return [c.id,c.enabled,c.pending,c.running,c.failures,c.lastLoginAt,c.name,c.user,c.phone,c.email,c.hasPassword,c.accountLimit,c.accountsUsed];}));}
+  function sig(list){return JSON.stringify((list||[]).map(function(c){return [c.id,c.enabled,c.pending,c.running,c.failures,c.lastLoginAt,c.name,c.user,c.folder,c.phone,c.email,c.hasPassword,c.accountLimit,c.accountsUsed];}));}
   var before=sig(state.clients),after=sig(s.clients);
   state=s;
   if(before!==after)render();
