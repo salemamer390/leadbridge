@@ -110,7 +110,8 @@ function rowHtml(c){
  return '<tr data-id="'+esc(c.id)+'">'+
   '<td><div class="nm" title="Data folder: data\\clients\\'+esc(c.folder||'')+'">'+esc(c.name)+'</div><div class="sub">Created '+fmt(c.createdAt)+'</div>'+
    (c.folder&&c.folder!==c.name?'<div class="sub">folder: '+esc(c.folder)+'</div>':'')+'</td>'+
-  '<td>'+(c.phone?'<div class="who">'+esc(c.phone)+'</div><div class="sub">'+esc(c.user)+'</div>':'<div class="sub">'+esc(c.user)+'</div>')+
+  '<td><div class="who">'+esc(c.email||c.user)+'</div>'+
+   (c.phone?'<div class="sub">'+esc(c.phone)+'</div>':'')+
    (c.hasPassword?'':' <span class="pill warn">no password</span>')+'</td>'+
   '<td><div class="lim"><span class="lbl">max</span><input class="num" type="number" min="0" max="100" step="1" value="'+esc(c.accountLimit)+'" data-lim="'+esc(c.id)+'" title="LinkedIn accounts this client may add"></div>'+usedText(c)+'</td>'+
   '<td><label class="sw"><input type="checkbox" data-id="'+esc(c.id)+'"'+(c.enabled?' checked':'')+'><span class="tr"></span><span class="lbl">'+(c.enabled?'On':'Off')+'</span></label>'+
@@ -133,7 +134,7 @@ function render(){
  main.innerHTML='';
  var signin=location.origin+'/login';
  var table=clients.length
-  ? '<table class="tbl"><thead><tr><th>Client</th><th>Contact / login</th><th>Accounts</th><th>Status</th><th>Last sign-in</th><th class="r">Actions</th></tr></thead><tbody>'+clients.map(rowHtml).join('')+'</tbody></table>'
+  ? '<table class="tbl"><thead><tr><th>Client</th><th>Contact</th><th>Accounts</th><th>Status</th><th>Last sign-in</th><th class="r">Actions</th></tr></thead><tbody>'+clients.map(rowHtml).join('')+'</tbody></table>'
   : '<div class="empty">No clients yet. Add the first one.</div>';
  main.appendChild(el(
   '<div>'+

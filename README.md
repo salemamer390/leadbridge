@@ -1,3 +1,6 @@
+# LeadBridge 1.0.38 (admin table: the email is the login line)
+In the clients table the column "Contact / login" is now "Contact", and the cell shows the email as the prominent line with the contact number underneath in the smaller secondary style - the reverse of before. A client created by the admin has no email, so their username is the prominent line instead. Nothing else changed: sign-in still takes the email (or the admin-created username), and the phone stays contact information only.
+
 # LeadBridge 1.0.37 (orange action buttons in the client app)
 The action buttons on the client's own pages - New campaign, Launch, Collect, Save and the rest of the primary buttons - are now LeadBridge amber #F0A23C with navy #0F223E text, with a slightly darker amber on hover. That includes the "Add action" button on the sequence canvas and the unread badge on the sidebar. Secondary buttons (the white and grey ones), links, labels, layout and every behaviour are unchanged. The client page also gets a Sign out control at the right end of the top bar (next to the Next timer): it ends the session at the gateway and returns to the sign-in page. Until now the client page had no way out except the /logout address.
 
