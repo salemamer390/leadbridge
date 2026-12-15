@@ -133,14 +133,16 @@ app.post('/api/setup',express.json({limit:'8kb'}),actionGuard,(req,res)=>{
 app.get('/api/admin/state',(req,res)=>{
  const s=currentSession(req);
  if(!s||s.role!=='admin')return res.status(401).json({adminExists:A.adminExists(),error:'Sign in as the administrator.'});
- const clients=A.listClients().map(c=>({...c,...RUN.status(c.id)}));
+ const clients=A.listClients().map(c=>({...c,...RUN.status(c.id),accountsUsed:RUN.accountsUsed(c.id)}));
  res.json({admin:{user:s.user},clients,adminExists:true,version:require('../package.json').version});
 });
 
 app.post('/api/admin/clients/create',express.json({limit:'16kb'}),actionGuard,adminOnly,(req,res)=>{
  try{
-  const c=A.createClient({name:(req.body||{}).name,user:(req.body||{}).user,password:(req.body||{}).password});
-  res.json({ok:true,client:{...A.view(c),...RUN.status(c.id)}});
+  const b=req.body||{};
+  const c=A.createClient({name:b.name,user:b.user,password:b.password,accountLimit:b.accountLimit});
+  RUN.setLimit(c.id,A.limitOf(c));
+  res.json({ok:true,client:{...A.view(c),...RUN.status(c.id),accountsUsed:RUN.accountsUsed(c.id)}});
  }catch(e){res.status(400).json({error:e.message});}
 });
 
@@ -149,6 +151,7 @@ app.post('/api/admin/clients/toggle',express.json({limit:'16kb'}),actionGuard,ad
   const id=String((req.body||{}).id||'');
   const on=!!(req.body||{}).enabled;
   const c=A.setEnabled(id,on);
+  RUN.setLimit(id,A.limitOf(c));
   if(on){try{await RUN.ensure(id);}catch(e){/* the panel shows it is not running; nothing else to do here */}}
   else{await RUN.stop(id);}
   res.json({ok:true,client:{...A.view(c),...RUN.status(id)}});
@@ -157,8 +160,20 @@ app.post('/api/admin/clients/toggle',express.json({limit:'16kb'}),actionGuard,ad
 
 app.post('/api/admin/clients/update',express.json({limit:'16kb'}),actionGuard,adminOnly,(req,res)=>{
  try{
-  const c=A.updateClient({id:String((req.body||{}).id||''),name:(req.body||{}).name,password:(req.body||{}).password||undefined});
-  res.json({ok:true,client:{...A.view(c),...RUN.status(c.id)}});
+  const b=req.body||{};
+  const c=A.updateClient({id:String(b.id||''),name:b.name,password:b.password||undefined,accountLimit:b.accountLimit});
+  RUN.setLimit(c.id,A.limitOf(c));
+  res.json({ok:true,client:{...A.view(c),...RUN.status(c.id),accountsUsed:RUN.accountsUsed(c.id)}});
+ }catch(e){res.status(400).json({error:e.message});}
+});
+
+// How many LinkedIn accounts this client may have. Takes effect on their next add.
+app.post('/api/admin/clients/limit',express.json({limit:'16kb'}),actionGuard,adminOnly,(req,res)=>{
+ try{
+  const b=req.body||{};
+  const c=A.setAccountLimit(String(b.id||''),b.accountLimit);
+  const written=RUN.setLimit(c.id,A.limitOf(c));
+  res.json({ok:true,written,client:{...A.view(c),...RUN.status(c.id),accountsUsed:RUN.accountsUsed(c.id)}});
  }catch(e){res.status(400).json({error:e.message});}
 });
 
@@ -235,7 +250,7 @@ function boot(){
  let info={};
  try{info=A.ensureStore();}catch(e){console.error('LeadBridge: could not prepare the data folder: '+e.message);}
  if(info.migrated){
-  console.log('LeadBridge: moved the existing data into a client workspace (id '+info.clientId+', username '+info.user+').');
+  console.log('LeadBridge: moved the existing data into a client workspace (id '+info.clientId+', username '+info.user+', LinkedIn accounts allowed '+info.accountLimit+').');
   if(info.moved&&info.moved.length)console.log('LeadBridge: moved '+info.moved.join(', ')+'.');
   if(info.failed&&info.failed.length)console.log('LeadBridge: not moved: '+info.failed.join('; '));
  }
@@ -244,6 +259,7 @@ function boot(){
  // campaigns keep running whether or not the client is looking at the screen.
  (async()=>{
   for(const c of A.listClients()){
+   RUN.setLimit(c.id,c.accountLimit);
    if(!c.enabled||!RUN.hasData(c.id))continue;
    try{await RUN.start(c.id);console.log('LeadBridge: started the app for '+c.name+' ('+c.user+').');}
    catch(e){console.error('LeadBridge: the app for '+c.name+' ('+c.user+') did not start: '+e.message);}

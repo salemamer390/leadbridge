@@ -28,6 +28,7 @@
     <div class="field"><label for="addUser">Username</label><input id="addUser" maxlength="32" autocapitalize="none" spellcheck="false" placeholder="letters, numbers, dot, dash"></div>
     <div class="field"><label for="addPass">Password</label><input id="addPass" type="password" autocomplete="new-password"></div>
     <div class="field"><label for="addPass2">Confirm password</label><input id="addPass2" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="addLimit">LinkedIn accounts allowed</label><input id="addLimit" class="num" type="number" min="0" max="100" step="1" value="1"><div class="sub" style="margin-top:5px">How many LinkedIn accounts this client may add. 0 = none.</div></div>
     <div class="err" id="addErr"></div>
   </div>
   <div class="dlg-f"><button class="btn-o" id="addCancel">Cancel</button><button class="btn" id="addGo">Create client</button></div>

@@ -100,10 +100,16 @@ function statusPill(c){
  if(c.failures)return '<span class="pill warn"><span class="dot"></span>Not starting</span>';
  return '<span class="pill"><span class="dot"></span>App stopped</span>';
 }
+function usedText(c){
+ var used=Number(c.accountsUsed||0),lim=Number(c.accountLimit);
+ var over=used>lim;
+ return '<div class="sub'+(over?' over':'')+'" id="used-'+esc(c.id)+'">'+used+' used'+(over?' - over the limit':'')+'</div>';
+}
 function rowHtml(c){
  return '<tr data-id="'+esc(c.id)+'">'+
   '<td><div class="nm">'+esc(c.name)+'</div><div class="sub">Created '+fmt(c.createdAt)+'</div></td>'+
   '<td>'+esc(c.user)+(c.hasPassword?'':' <span class="pill warn">no password</span>')+'</td>'+
+  '<td><div class="lim"><span class="lbl">max</span><input class="num" type="number" min="0" max="100" step="1" value="'+esc(c.accountLimit)+'" data-lim="'+esc(c.id)+'" title="LinkedIn accounts this client may add"></div>'+usedText(c)+'</td>'+
   '<td><label class="sw"><input type="checkbox" data-id="'+esc(c.id)+'"'+(c.enabled?' checked':'')+'><span class="tr"></span><span class="lbl">'+(c.enabled?'On':'Off')+'</span></label>'+
    '<div class="sub" style="margin-top:6px" id="st-'+esc(c.id)+'">'+statusPill(c)+'</div></td>'+
   '<td>'+fmt(c.lastLoginAt)+'</td>'+
@@ -121,13 +127,13 @@ function render(){
  main.innerHTML='';
  var signin=location.origin+'/login';
  var table=clients.length
-  ? '<table class="tbl"><thead><tr><th>Client</th><th>Username</th><th>Status</th><th>Last sign-in</th><th class="r">Actions</th></tr></thead><tbody>'+clients.map(rowHtml).join('')+'</tbody></table>'
+  ? '<table class="tbl"><thead><tr><th>Client</th><th>Username</th><th>Accounts</th><th>Status</th><th>Last sign-in</th><th class="r">Actions</th></tr></thead><tbody>'+clients.map(rowHtml).join('')+'</tbody></table>'
   : '<div class="empty">No clients yet. Add the first one.</div>';
  main.appendChild(el(
   '<div>'+
    '<div class="head"><h1>Clients <span style="color:#8a93a0;font-weight:500;font-size:13px">('+clients.length+')</span></h1>'+
     '<button class="btn sm" id="addBtn"><i class="bi bi-plus-lg"></i> Add client</button></div>'+
-   '<p class="hint">Each client signs in at <b>'+esc(signin)+'</b> with their own account, and gets their own LinkedIn accounts and their own Chrome profile folder. Switching a client off stops their app and any campaign it is running.</p>'+
+   '<p class="hint">Each client signs in at <b>'+esc(signin)+'</b> with their own account, and gets their own LinkedIn accounts and their own Chrome profile folder. Switching a client off stops their app and any campaign it is running. <b>LinkedIn accounts</b> is the most each client may add; changing it applies to their next add, and accounts they already have keep working.</p>'+
    '<div class="panel">'+table+'</div>'+
    '<p class="hint" style="margin-top:14px;font-size:11px">LeadBridge '+esc(state.version||'')+'</p>'+
   '</div>'));
@@ -139,8 +145,8 @@ function refresh(){
  if(!state)return;
  if(document.querySelector('dialog[open]'))return;
  api('/api/admin/state').then(function(s){
-  var before=JSON.stringify((state.clients||[]).map(function(c){return [c.id,c.enabled,c.running,c.failures,c.lastLoginAt,c.name,c.user,c.hasPassword];}));
-  var after=JSON.stringify((s.clients||[]).map(function(c){return [c.id,c.enabled,c.running,c.failures,c.lastLoginAt,c.name,c.user,c.hasPassword];}));
+  function sig(list){return JSON.stringify((list||[]).map(function(c){return [c.id,c.enabled,c.running,c.failures,c.lastLoginAt,c.name,c.user,c.hasPassword,c.accountLimit,c.accountsUsed];}));}
+  var before=sig(state.clients),after=sig(s.clients);
   state=s;
   if(before!==after)render();
  }).catch(function(e){
@@ -166,6 +172,28 @@ function clientById(id){return (state.clients||[]).find(function(c){return c.id=
 
 main.addEventListener('change',function(ev){
  var inp=ev.target;
+ if(inp&&inp.dataset&&inp.dataset.lim){
+  var cl=clientById(inp.dataset.lim);
+  if(!cl)return;
+  var v=String(inp.value).trim();
+  var n=Number(v);
+  if(v===''||!Number.isInteger(n)||n<0||n>100){
+   inp.value=cl.accountLimit;
+   window.alert('Enter a whole number from 0 to 100.');
+   return;
+  }
+  if(n===Number(cl.accountLimit))return;
+  inp.disabled=true;
+  api('/api/admin/clients/limit',{id:cl.id,accountLimit:n}).then(function(j){
+   var i=(state.clients||[]).findIndex(function(x){return x.id===cl.id;});
+   if(i>=0)state.clients[i]=j.client;
+   render();
+  }).catch(function(e){
+   inp.disabled=false;inp.value=cl.accountLimit;
+   window.alert(e.message);
+  });
+  return;
+ }
  if(!inp||inp.type!=='checkbox'||!inp.dataset.id)return;
  var c=clientById(inp.dataset.id);
  if(!c)return;
@@ -208,6 +236,7 @@ main.addEventListener('click',function(ev){
 var dlgAdd=document.getElementById('dlgAdd');
 function openAdd(){
  ['addName','addUser','addPass','addPass2'].forEach(function(id){document.getElementById(id).value='';});
+ document.getElementById('addLimit').value='1';
  showErr(document.getElementById('addErr'),'');
  document.getElementById('addName').focus();
  dlgAdd.showModal();
@@ -217,14 +246,17 @@ document.getElementById('addGo').addEventListener('click',function(){
  var name=document.getElementById('addName').value.trim();
  var user=document.getElementById('addUser').value.trim();
  var p=document.getElementById('addPass').value,p2=document.getElementById('addPass2').value;
+ var limRaw=String(document.getElementById('addLimit').value).trim();
+ var lim=Number(limRaw);
  var e=document.getElementById('addErr'),g=document.getElementById('addGo');
  showErr(e,'');
  if(!name)return showErr(e,'Enter the client name.');
  if(!user)return showErr(e,'Enter a username.');
  if(String(p).length<8)return showErr(e,'The password must be at least 8 characters.');
  if(p!==p2)return showErr(e,'The two passwords do not match.');
+ if(limRaw===''||!Number.isInteger(lim)||lim<0||lim>100)return showErr(e,'The LinkedIn account limit must be a whole number from 0 to 100.');
  g.disabled=true;g.textContent='Creating…';
- api('/api/admin/clients/create',{name:name,user:user,password:p}).then(function(){
+ api('/api/admin/clients/create',{name:name,user:user,password:p,accountLimit:lim}).then(function(){
   dlgAdd.close();g.disabled=false;g.textContent='Create client';load();
  }).catch(function(err){g.disabled=false;g.textContent='Create client';showErr(e,err.message);});
 });

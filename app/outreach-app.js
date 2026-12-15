@@ -17,6 +17,8 @@ module.exports=function createOutreachApp(opts){
   }
   next();
  }
+ // A client may only add as many LinkedIn accounts as the administrator allows.
+ if(typeof opts.accountCap==='function')app.use('/api/outreach/accounts/connect',opts.accountCap);
  app.use(express.static(path.join(paths.ROOT,'public')));
  app.get('/',(req,res)=>res.redirect('/outreach.html'));
  require('../lib/outreach-api')(app,feedGuard);
