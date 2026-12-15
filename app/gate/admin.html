@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeadBridge - Admin</title>
+<link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="/gate/gate.css">
+</head>
+<body>
+<header class="top">
+  <div class="mark"><i class="bi bi-feather"></i></div>
+  <div><div class="bn">LeadBridge</div><div class="bs">Admin</div></div>
+  <div class="who">
+    <span id="whoami"></span>
+    <button class="lnk" id="pwBtn" hidden>Change password</button>
+    <button class="lnk" id="outBtn" hidden>Sign out</button>
+  </div>
+</header>
+
+<main id="main"><div class="load">Loading…</div></main>
+
+<!-- add client -->
+<dialog id="dlgAdd">
+  <div class="dlg-h"><h2>Add client</h2><p>They sign in with this account on the LeadBridge sign-in page.</p></div>
+  <div class="dlg-b">
+    <div class="field"><label for="addName">Client name</label><input id="addName" maxlength="60" placeholder="Company or person"></div>
+    <div class="field"><label for="addUser">Username</label><input id="addUser" maxlength="32" autocapitalize="none" spellcheck="false" placeholder="letters, numbers, dot, dash"></div>
+    <div class="field"><label for="addPass">Password</label><input id="addPass" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="addPass2">Confirm password</label><input id="addPass2" type="password" autocomplete="new-password"></div>
+    <div class="err" id="addErr"></div>
+  </div>
+  <div class="dlg-f"><button class="btn-o" id="addCancel">Cancel</button><button class="btn" id="addGo">Create client</button></div>
+</dialog>
+
+<!-- edit client -->
+<dialog id="dlgEdit">
+  <div class="dlg-h"><h2>Edit client</h2><p id="editWho"></p></div>
+  <div class="dlg-b">
+    <div class="field"><label for="editName">Client name</label><input id="editName" maxlength="60"></div>
+    <div class="field"><label for="editPass">New password</label><input id="editPass" type="password" autocomplete="new-password" placeholder="Leave empty to keep the current password"></div>
+    <div class="field"><label for="editPass2">Confirm new password</label><input id="editPass2" type="password" autocomplete="new-password"></div>
+    <div class="err" id="editErr"></div>
+  </div>
+  <div class="dlg-f"><button class="btn-o" id="editCancel">Cancel</button><button class="btn" id="editGo">Save</button></div>
+</dialog>
+
+<!-- delete client -->
+<dialog id="dlgDel">
+  <div class="dlg-h"><h2>Delete client</h2><p id="delWho"></p></div>
+  <div class="dlg-b">
+    <div class="warnbox">Their app stops now and the account is removed, so they can no longer sign in. Their data folder stays on this computer, untouched.</div>
+  </div>
+  <div class="dlg-f"><button class="btn-o" id="delCancel">Cancel</button><button class="btn-o danger" id="delGo">Delete client</button></div>
+</dialog>
+
+<!-- admin password -->
+<dialog id="dlgPw">
+  <div class="dlg-h"><h2>Change administrator password</h2><p>You stay signed in on this browser.</p></div>
+  <div class="dlg-b">
+    <div class="field"><label for="pwCur">Current password</label><input id="pwCur" type="password" autocomplete="current-password"></div>
+    <div class="field"><label for="pwNew">New password</label><input id="pwNew" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="pwNew2">Confirm new password</label><input id="pwNew2" type="password" autocomplete="new-password"></div>
+    <div class="err" id="pwErr"></div>
+  </div>
+  <div class="dlg-f"><button class="btn-o" id="pwCancel">Cancel</button><button class="btn" id="pwGo">Save</button></div>
+</dialog>
+
+<script src="/gate/admin.js"></script>
+</body>
+</html>

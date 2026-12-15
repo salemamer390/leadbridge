@@ -1,0 +1,13 @@
+node_modules/
+data/
+*.log
+
+# Chrome profile leftovers (profiles live in data/, never in the repo)
+Last Browser
+Last Version
+Local State
+Variations
+VariationsSafeSeedV2
+VariationsSeedV2
+CrashpadMetrics-active.pma
+keep-visible.flag

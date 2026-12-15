@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeadBridge</title>
+<link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="outreach.css">
+</head>
+<body>
+<div class="rail">
+  <div class="logo"><i class="bi bi-feather"></i></div>
+  <a class="rl" data-tip="Dashboard" data-go="dashboard"><i class="bi bi-graph-up"></i></a>
+  <a class="rl" data-tip="LinkedIn Accounts" data-go="accounts"><i class="bi bi-linkedin"></i></a>
+  <a class="rl" data-tip="Leads" data-go="leads"><i class="bi bi-person-circle"></i></a>
+  <a class="rl" data-tip="Connections" data-go="connections"><i class="bi bi-people"></i></a>
+  <a class="rl" data-tip="Campaigns" data-go="campaigns"><i class="bi bi-send"></i></a>
+  <a class="rl" data-tip="Unibox" data-go="unibox"><i class="bi bi-chat-square-text"></i><span class="bdg" id="ubadge">0</span></a>
+  <a class="rl" data-tip="Teams"><i class="bi bi-diagram-3"></i></a>
+</div>
+<div id="opbar"><span class="opb-t"><i class="bi bi-stopwatch"></i> Next</span><div id="opb-rows"><div class="oprow"><span class="opc dim">Loading…</span></div></div></div>
+<div class="main" id="root"></div>
+<div class="ov" id="ov"></div>
+<div class="dr" id="dr"></div>
+<div id="tip"></div>
+<script src="outreach-static.js"></script>
+<script src="outreach.js"></script>
+</body>
+</html>

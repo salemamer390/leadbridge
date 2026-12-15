@@ -1,0 +1,261 @@
+// LeadBridge gateway. Binds to 127.0.0.1 only.
+//
+//  http://localhost:3300/login    the sign-in page (each client signs in here)
+//  http://localhost:3300/admin    the admin panel, its own page
+//  everything else                forwarded to the signed-in client's own app
+//
+// Every client gets a separate app process with a separate data folder, so one
+// client's LinkedIn accounts, Chrome profiles, leads and campaigns are never
+// shared with another client's.
+const express=require('express'),path=require('path'),http=require('http'),fs=require('fs');
+const paths=require('../lib/paths'),A=require('../lib/auth'),RUN=require('../lib/client-runner');
+const PORT=parseInt(process.env.PORT||'3300',10);
+const GATE=path.join(__dirname,'gate');
+const COOKIE='lb_sid';
+const SESSION_MAX=12*3600;
+
+const app=express();
+app.disable('x-powered-by');
+
+// ---------- cookies (no extra dependency)
+app.use((req,res,next)=>{
+ const jar={};
+ const raw=req.headers.cookie||'';
+ for(const part of raw.split(';')){
+  const i=part.indexOf('=');
+  if(i<0)continue;
+  const k=part.slice(0,i).trim();
+  if(!k)continue;
+  try{jar[k]=decodeURIComponent(part.slice(i+1).trim());}catch{jar[k]=part.slice(i+1).trim();}
+ }
+ req.cookies=jar;
+ next();
+});
+const currentSession=req=>A.getSession(req.cookies[COOKIE]);
+function setSid(res,sid,maxAge){res.append('Set-Cookie',COOKIE+'='+sid+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+maxAge);}
+const noStore=res=>res.set('Cache-Control','no-store');
+function sendPage(res,file){noStore(res);res.sendFile(path.join(GATE,file));}
+function actionGuard(req,res,next){
+ if(req.get('X-LB-Action')!=='1')return res.status(403).json({error:'Invalid request.'});
+ next();
+}
+function adminOnly(req,res,next){
+ const s=currentSession(req);
+ if(!s||s.role!=='admin')return res.status(401).json({error:'Sign in as the administrator.'});
+ req.session=s;next();
+}
+// A client's browser that lost its session: pages go back to the sign-in page,
+// API calls get a plain answer the app can show instead of a page of HTML.
+function deny(req,res,msg,to){
+ if(String(req.path||'').indexOf('/api/')===0)return res.status(401).json({error:msg});
+ res.redirect(to||'/login');
+}
+function errorPage(res,code,title,msg){
+ res.status(code).type('html').send('<!doctype html><html lang="en"><head><meta charset="utf-8">'+
+  '<meta name="viewport" content="width=device-width, initial-scale=1"><title>'+title+'</title>'+
+  '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f1f5f8;'+
+  'font-family:Inter,system-ui,"Segoe UI",Arial,sans-serif;color:#1f2430}'+
+  '.b{background:#fff;border:1px solid #e6eaf0;border-radius:10px;padding:28px 30px;max-width:460px;text-align:center;box-shadow:0 6px 24px rgba(16,36,50,.07)}'+
+  'h1{font-size:17px;margin:0 0 8px}p{font-size:13px;color:#6f7785;margin:0 0 18px;line-height:1.6}'+
+  'a{display:inline-block;background:#1a73e8;color:#fff;text-decoration:none;border-radius:6px;padding:9px 16px;font-size:12.5px;font-weight:500}</style>'+
+  '</head><body><div class="b"><h1>'+title+'</h1><p>'+msg+'</p><a href="/">Try again</a></div></body></html>');
+}
+
+// ---------- the outreach pages and their assets (the admin page uses the same icon set)
+app.use('/vendor/bootstrap-icons',express.static(path.join(paths.ROOT,'public','vendor','bootstrap-icons')));
+app.use('/gate',express.static(GATE,{index:false}));
+
+// ---------- pages
+app.get('/',(req,res)=>{
+ const s=currentSession(req);
+ if(!s)return res.redirect('/login');
+ if(s.role==='admin')return res.redirect('/admin');
+ const c=A.getClient(s.clientId);
+ if(!c||!c.enabled){A.dropSession(req.cookies[COOKIE]);setSid(res,'',0);return res.redirect('/login?off=1');}
+ res.redirect('/outreach.html');
+});
+app.get('/login',(req,res)=>sendPage(res,'login.html'));
+app.get('/admin',(req,res)=>sendPage(res,'admin.html'));
+app.get('/logout',(req,res)=>{A.dropSession(req.cookies[COOKIE]);setSid(res,'',0);res.redirect('/login');});
+app.get('/healthz',(req,res)=>res.json({ok:true}));
+
+// ---------- sign in / out
+app.get('/api/session',(req,res)=>{
+ const adminExists=A.adminExists();
+ const s=currentSession(req);
+ if(!s)return res.json({role:null,adminExists});
+ if(s.role==='admin')return res.json({role:'admin',user:s.user,adminExists});
+ const c=A.getClient(s.clientId);
+ if(!c||!c.enabled)return res.json({role:null,adminExists,off:true});
+ res.json({role:'client',user:c.user,name:c.name,adminExists});
+});
+
+app.post('/api/login',express.json({limit:'8kb'}),actionGuard,(req,res)=>{
+ const user=String((req.body||{}).user||''),pw=String((req.body||{}).password||'');
+ const key=user.trim().toLowerCase()+'|'+(req.ip||'');
+ const left=A.throttleLeft(key);
+ if(left)return res.status(429).json({error:'Too many attempts. Try again in '+Math.ceil(left/60)+' minute(s).'});
+ const who=A.authenticate(user,pw);
+ if(!who){
+  A.noteFail(key);
+  if(A.needsPassword(user))return res.status(403).json({error:'This account has no password yet. Ask the administrator to set one.'});
+  return res.status(401).json({error:'Wrong username or password.'});
+ }
+ A.clearFails(key);
+ if(who.role==='client'){
+  const c=A.getClient(who.clientId);
+  if(!c)return res.status(403).json({error:'This account no longer exists.'});
+  if(!c.enabled)return res.status(403).json({error:'This account is switched off. Contact the administrator.'});
+  A.touchLogin(c.id);
+  setSid(res,A.newSession({role:'client',clientId:c.id,user:c.user}),SESSION_MAX);
+  return res.json({role:'client',redirect:'/outreach.html',name:c.name});
+ }
+ setSid(res,A.newSession({role:'admin',user:who.user}),SESSION_MAX);
+ res.json({role:'admin',redirect:'/admin'});
+});
+
+app.post('/api/logout',express.json({limit:'8kb'}),actionGuard,(req,res)=>{
+ A.dropSession(req.cookies[COOKIE]);
+ setSid(res,'',0);
+ res.json({ok:true,redirect:'/login'});
+});
+
+app.post('/api/setup',express.json({limit:'8kb'}),actionGuard,(req,res)=>{
+ if(A.adminExists())return res.status(409).json({error:'The administrator account already exists.'});
+ try{
+  const a=A.setAdmin({user:(req.body||{}).user,password:(req.body||{}).password});
+  setSid(res,A.newSession({role:'admin',user:a.user}),SESSION_MAX);
+  res.json({ok:true,redirect:'/admin'});
+ }catch(e){res.status(400).json({error:e.message});}
+});
+
+// ---------- admin API (its own page only; never reachable from a client session)
+app.get('/api/admin/state',(req,res)=>{
+ const s=currentSession(req);
+ if(!s||s.role!=='admin')return res.status(401).json({adminExists:A.adminExists(),error:'Sign in as the administrator.'});
+ const clients=A.listClients().map(c=>({...c,...RUN.status(c.id)}));
+ res.json({admin:{user:s.user},clients,adminExists:true,version:require('../package.json').version});
+});
+
+app.post('/api/admin/clients/create',express.json({limit:'16kb'}),actionGuard,adminOnly,(req,res)=>{
+ try{
+  const c=A.createClient({name:(req.body||{}).name,user:(req.body||{}).user,password:(req.body||{}).password});
+  res.json({ok:true,client:{...A.view(c),...RUN.status(c.id)}});
+ }catch(e){res.status(400).json({error:e.message});}
+});
+
+app.post('/api/admin/clients/toggle',express.json({limit:'16kb'}),actionGuard,adminOnly,async(req,res)=>{
+ try{
+  const id=String((req.body||{}).id||'');
+  const on=!!(req.body||{}).enabled;
+  const c=A.setEnabled(id,on);
+  if(on){try{await RUN.ensure(id);}catch(e){/* the panel shows it is not running; nothing else to do here */}}
+  else{await RUN.stop(id);}
+  res.json({ok:true,client:{...A.view(c),...RUN.status(id)}});
+ }catch(e){res.status(400).json({error:e.message});}
+});
+
+app.post('/api/admin/clients/update',express.json({limit:'16kb'}),actionGuard,adminOnly,(req,res)=>{
+ try{
+  const c=A.updateClient({id:String((req.body||{}).id||''),name:(req.body||{}).name,password:(req.body||{}).password||undefined});
+  res.json({ok:true,client:{...A.view(c),...RUN.status(c.id)}});
+ }catch(e){res.status(400).json({error:e.message});}
+});
+
+app.post('/api/admin/clients/delete',express.json({limit:'16kb'}),actionGuard,adminOnly,async(req,res)=>{
+ try{
+  const id=String((req.body||{}).id||'');
+  const c=A.deleteClient(id);
+  await RUN.stop(id).catch(()=>{});
+  RUN.clearFailures(id);
+  res.json({ok:true,deleted:{id:c.id,name:c.name,user:c.user}});
+ }catch(e){res.status(400).json({error:e.message});}
+});
+
+app.post('/api/admin/clients/restart',express.json({limit:'16kb'}),actionGuard,adminOnly,async(req,res)=>{
+ try{
+  const id=String((req.body||{}).id||'');
+  const c=A.getClient(id);
+  if(!c)throw Error('Client not found.');
+  if(!c.enabled)throw Error('Switch this client on first.');
+  await RUN.restart(id);
+  res.json({ok:true,client:{...A.view(c),...RUN.status(id)}});
+ }catch(e){res.status(400).json({error:e.message});}
+});
+
+app.post('/api/admin/password',express.json({limit:'16kb'}),actionGuard,adminOnly,(req,res)=>{
+ try{
+  A.changeAdminPassword({current:String((req.body||{}).current||''),password:String((req.body||{}).password||'')});
+  res.json({ok:true});
+ }catch(e){res.status(400).json({error:e.message});}
+});
+
+// ---------- everything else goes to the signed-in client's own app
+const HOP=new Set(['connection','keep-alive','proxy-authenticate','proxy-authorization','te','trailer','transfer-encoding','upgrade']);
+app.use(async(req,res)=>{
+ const s=currentSession(req);
+ if(!s)return deny(req,res,'Your session ended. Sign in again.','/login');
+ if(s.role==='admin')return deny(req,res,'Open the admin panel.','/admin');
+ const c=A.getClient(s.clientId);
+ if(!c||!c.enabled){
+  A.dropSession(req.cookies[COOKIE]);
+  setSid(res,'',0);
+  return deny(req,res,'This account is switched off. Contact the administrator.','/login?off=1');
+ }
+ let target;
+ try{target=await RUN.ensure(c.id);}
+ catch(e){return errorPage(res,503,'LeadBridge is not running','The app for this account did not start. Try again in a moment, or ask the administrator to restart it.');}
+ const headers={};
+ for(const [k,v] of Object.entries(req.headers))if(!HOP.has(k.toLowerCase()))headers[k]=v;
+ headers.host='127.0.0.1:'+target.port;
+ headers['x-lb-gateway']=target.secret;
+ const up=http.request({host:'127.0.0.1',port:target.port,method:req.method,path:req.originalUrl,headers},r=>{
+  const h={};
+  for(const [k,v] of Object.entries(r.headers))if(!HOP.has(k.toLowerCase()))h[k]=v;
+  res.writeHead(r.statusCode||502,h);
+  r.pipe(res);
+ });
+ up.on('error',()=>{
+  if(!res.headersSent)errorPage(res,502,'LeadBridge is not running','The app for this account did not answer. Try again in a moment.');
+  else try{res.end();}catch{}
+ });
+ up.setTimeout(0);
+ req.pipe(up);
+});
+
+// ---------- start
+const server=app.listen(PORT,'127.0.0.1',()=>{
+ console.log('LeadBridge:       http://localhost:'+PORT);
+ console.log('Admin panel:      http://localhost:'+PORT+'/admin');
+ boot();
+});
+server.on('error',e=>{console.error(e.code==='EADDRINUSE'?'Port '+PORT+' is busy. Start with PORT=<another number>.':e.message);process.exit(1);});
+
+function boot(){
+ let info={};
+ try{info=A.ensureStore();}catch(e){console.error('LeadBridge: could not prepare the data folder: '+e.message);}
+ if(info.migrated){
+  console.log('LeadBridge: moved the existing data into a client workspace (id '+info.clientId+', username '+info.user+').');
+  if(info.moved&&info.moved.length)console.log('LeadBridge: moved '+info.moved.join(', ')+'.');
+  if(info.failed&&info.failed.length)console.log('LeadBridge: not moved: '+info.failed.join('; '));
+ }
+ if(!A.adminExists())console.log('LeadBridge: no administrator account yet - open http://localhost:'+PORT+'/admin to create one.');
+ // Apps of clients that already have data start with the gateway, so their
+ // campaigns keep running whether or not the client is looking at the screen.
+ (async()=>{
+  for(const c of A.listClients()){
+   if(!c.enabled||!RUN.hasData(c.id))continue;
+   try{await RUN.start(c.id);console.log('LeadBridge: started the app for '+c.name+' ('+c.user+').');}
+   catch(e){console.error('LeadBridge: the app for '+c.name+' ('+c.user+') did not start: '+e.message);}
+  }
+ })();
+}
+
+let closing=false;
+function shutdown(){
+ if(closing)return;
+ closing=true;
+ RUN.stopAll().then(()=>process.exit(0)).catch(()=>process.exit(0));
+}
+process.on('SIGINT',shutdown);
+process.on('SIGTERM',shutdown);
