@@ -8,7 +8,7 @@
 // client's LinkedIn accounts, Chrome profiles, leads and campaigns are never
 // shared with another client's.
 const express=require('express'),path=require('path'),http=require('http'),fs=require('fs');
-const paths=require('../lib/paths'),A=require('../lib/auth'),RUN=require('../lib/client-runner');
+const paths=require('../lib/paths'),A=require('../lib/auth'),RUN=require('../lib/client-runner'),TUN=require('../lib/tunnel');
 const PORT=parseInt(process.env.PORT||'3300',10);
 const GATE=path.join(__dirname,'gate');
 const COOKIE='lb_sid';
@@ -173,7 +173,7 @@ app.get('/api/admin/state',(req,res)=>{
  const s=currentSession(req);
  if(!s||s.role!=='admin')return res.status(401).json({adminExists:A.adminExists(),error:'Sign in as the administrator.'});
  const clients=A.listClients().map(c=>({...c,...RUN.status(c),accountsUsed:RUN.accountsUsed(c)}));
- res.json({admin:{user:s.user},clients,adminExists:true,version:require('../package.json').version});
+ res.json({admin:{user:s.user},clients,adminExists:true,version:require('../package.json').version,tunnel:TUN.status()});
 });
 
 app.post('/api/admin/clients/create',express.json({limit:'16kb'}),actionGuard,adminOnly,(req,res)=>{
@@ -252,6 +252,40 @@ app.post('/api/admin/password',express.json({limit:'16kb'}),actionGuard,adminOnl
   A.changeAdminPassword({current:String((req.body||{}).current||''),password:String((req.body||{}).password||'')});
   res.json({ok:true});
  }catch(e){res.status(400).json({error:e.message});}
+});
+
+// ---------- public link (tunnel). Nothing here runs until the administrator
+// presses Start, so no internet or a missing tunnel program never affects the
+// local app; the panel shows what went wrong instead.
+app.post('/api/admin/tunnel/config',express.json({limit:'8kb'}),actionGuard,adminOnly,(req,res)=>{
+ try{
+  const b=req.body||{},patch={};
+  if(b.provider!==undefined)patch.provider=b.provider==='ngrok'?'ngrok':'cloudflare';
+  if(b.clearToken)patch.ngrokToken='';
+  if(b.ngrokToken!==undefined){const t=String(b.ngrokToken).trim();if(t)patch.ngrokToken=t;}
+  if(b.ngrokDomain!==undefined){
+   const d=String(b.ngrokDomain).trim().replace(/^https?:\/\//i,'').replace(/\/.*$/,'');
+   if(d&&!/^[a-z0-9.-]+$/i.test(d))throw Error('That does not look like a domain.');
+   patch.ngrokDomain=d;
+  }
+  if(b.hostname!==undefined)patch.hostname=String(b.hostname).trim();
+  TUN.saveConfig(patch);
+  res.json({ok:true,tunnel:TUN.status()});
+ }catch(e){res.status(400).json({error:e.message});}
+});
+
+app.post('/api/admin/tunnel/start',express.json({limit:'8kb'}),actionGuard,adminOnly,async(req,res)=>{
+ try{
+  const kind=(req.body||{}).provider==='ngrok'?'ngrok':'cloudflare';
+  TUN.saveConfig({provider:kind});
+  await TUN.start(kind,PORT);
+  res.json({ok:true,tunnel:TUN.status()});
+ }catch(e){res.status(502).json({error:e.message,tunnel:TUN.status()});}
+});
+
+app.post('/api/admin/tunnel/stop',express.json({limit:'8kb'}),actionGuard,adminOnly,(req,res)=>{
+ try{TUN.stop();res.json({ok:true,tunnel:TUN.status()});}
+ catch(e){res.status(400).json({error:e.message});}
 });
 
 // ---------- everything else goes to the signed-in client's own app

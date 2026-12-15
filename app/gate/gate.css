@@ -111,3 +111,28 @@ dialog::backdrop{background:rgba(10,26,34,.45)}
  .tbl th:nth-child(5),.tbl td:nth-child(5){display:none}
  .acts{flex-wrap:wrap}
 }
+
+/* ---------- public link (tunnel) */
+.pub{padding:18px 20px 20px;margin-top:18px}
+.pub .pubh{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.pub .pubh h2{font-size:15px;margin:0}
+.pub .hint{max-width:640px;margin:0 0 14px}
+.pub .ptabs{display:inline-flex;gap:4px;background:#eef2f6;border-radius:8px;padding:3px;margin-bottom:14px}
+.pub .ptab{border:0;background:none;height:30px;padding:0 14px;border-radius:6px;font-size:12px;font-weight:600;color:#5d6675;cursor:pointer;font-family:inherit}
+.pub .ptab.on{background:#fff;color:var(--navy);box-shadow:0 1px 2px rgba(0,0,0,.09),inset 0 -2px 0 var(--amber)}
+.pub .prow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pub .plbl{font-size:11.5px;font-weight:600;color:#3a4250}
+.pub .fld{margin-bottom:11px;max-width:420px}
+.pub .fld label{display:block;font-size:11.5px;font-weight:600;color:#3a4250;margin-bottom:6px}
+.pub .fld input{width:100%;height:36px;border:1px solid #dfe3ea;border-radius:7px;padding:0 11px;font-size:12.5px;font-family:inherit;background:#fff;color:var(--txt)}
+.pub .fld input:focus{outline:2px solid rgba(15,34,62,.22);border-color:var(--navy)}
+.pub .fld input:disabled{background:#f6f8fb;color:#98a1ad}
+.pub .urlrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.pub .url{font-family:ui-monospace,Consolas,"Courier New",monospace;font-size:16px;font-weight:700;color:var(--navy);background:#f4f7fb;border:1px solid #e0e6ee;border-radius:8px;padding:11px 15px;word-break:break-all;letter-spacing:.2px}
+.pub .pnote{font-size:11.5px;color:var(--mut);line-height:1.6;margin-top:10px;max-width:640px}
+.pub .pnote.amber{color:#8a5a12;background:#fdf3e0;border:1px solid #f3e0bd;border-radius:7px;padding:9px 12px}
+.pub .later{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);max-width:420px}
+.pub .later label{display:block;font-size:11.5px;font-weight:600;color:#3a4250;margin-bottom:6px}
+.pub .later input{width:100%;height:34px;border:1px solid #e4e8ef;border-radius:7px;padding:0 11px;font-size:12.5px;font-family:inherit;background:#f6f8fb;color:#98a1ad}
+.pub .err{display:none}
+.pub .err.on{display:block}
