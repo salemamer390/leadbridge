@@ -135,6 +135,7 @@ function tunnelHtml(){
  var url=t.url||'',err=t.error||'',running=!!t.running;
  var bins=t.binaries||{};
  var runProv=t.runningProvider||'';
+ var auto=cfg.autoStart!==false;
  var pill=running?'<span class="pill on"><span class="dot"></span>Tunnel running'+(runProv&&runProv!==prov?' ('+(runProv==='ngrok'?'ngrok':'Cloudflare')+')':'')+'</span>':(err?'<span class="pill warn"><span class="dot"></span>Not running</span>':'<span class="pill"><span class="dot"></span>Off</span>');
  var tab=function(k,label){return '<button type="button" class="ptab'+(prov===k?' on':'')+'" data-prov="'+k+'">'+label+'</button>';};
  var provNote=prov==='cloudflare'
@@ -155,6 +156,11 @@ function tunnelHtml(){
  return '<div class="panel pub">'+
   '<div class="pubh"><h2>Public link</h2>'+pill+'</div>'+
   '<p class="hint">Lets people outside this computer open the LeadBridge sign-in page over the internet. The local app keeps working either way: if the tunnel cannot start, this page says why and nothing else changes.</p>'+
+  '<div class="prow" style="margin-bottom:8px"><label class="sw"><input type="checkbox" id="tunAuto"'+(auto?' checked':'')+'><span class="tr"></span><span class="lbl">'+(auto?'On':'Off')+'</span></label>'+
+   '<span class="plbl">Start the public link when LeadBridge starts</span></div>'+
+  '<p class="hint" style="margin-bottom:14px">'+(auto
+   ?'The tunnel comes up with the app, with the provider chosen below, so the address works after a restart without pressing Start. If it cannot start, LeadBridge says why here and the local app keeps working.'
+   :'The tunnel does not start with the app. Press Start public link below when you want it.')+'</p>'+
   '<div class="ptabs">'+tab('cloudflare','Cloudflare (no account)')+tab('ngrok','ngrok (your token)')+'</div>'+
   '<p class="hint" style="margin-bottom:12px">'+provNote+'</p>'+
   body+
@@ -188,6 +194,13 @@ function bindTunnel(){
  });
  var tok=document.getElementById('ngTok');
  if(tok)tok.addEventListener('input',function(){tokDraft=tok.value;});
+ var autoSw=document.getElementById('tunAuto');
+ if(autoSw)autoSw.addEventListener('change',function(){
+  var on=autoSw.checked;
+  autoSw.disabled=true;
+  api('/api/admin/tunnel/config',{autoStart:on}).then(function(r){state.tunnel=r.tunnel;render();})
+   .catch(function(e){autoSw.disabled=false;autoSw.checked=!on;showTunErr(e.message);});
+ });
  var dom=document.getElementById('ngDom');
  if(dom)dom.addEventListener('input',function(){domDraft=dom.value;});
  var save=document.getElementById('tunSave');
@@ -246,7 +259,7 @@ function refresh(){
  if(document.querySelector('dialog[open]'))return;
  api('/api/admin/state').then(function(s){
   function sig(list){return JSON.stringify((list||[]).map(function(c){return [c.id,c.enabled,c.pending,c.running,c.failures,c.lastLoginAt,c.name,c.user,c.folder,c.phone,c.email,c.hasPassword,c.accountLimit,c.accountsUsed];}));}
-  function tsig(x){var t=(x&&x.tunnel)||{},c=t.config||{},b=t.binaries||{};return JSON.stringify([t.provider,t.runningProvider,t.running,t.url,t.error,c.ngrokTokenSet,c.ngrokDomain,!!b.cloudflare,!!b.ngrok]);}
+  function tsig(x){var t=(x&&x.tunnel)||{},c=t.config||{},b=t.binaries||{};return JSON.stringify([t.provider,t.runningProvider,t.running,t.url,t.error,c.ngrokTokenSet,c.ngrokDomain,c.autoStart,!!b.cloudflare,!!b.ngrok]);}
   var before=sig(state.clients),after=sig(s.clients),tb=tsig(state),ta=tsig(s);
   state=s;
   if(before!==after||(tb!==ta&&!tunBusy))render();
