@@ -1,3 +1,7 @@
+# LeadBridge 1.0.43 (hide raw errors when LinkedIn sign-in finishes)
+
+If LinkedIn signed in but the app failed while finishing the account, the connect dialog could still show a raw technical error. It now shows one plain sentence instead. The technical exception, including its stack, is written to data\outreach-debug.log. This finishing step never receives or stores the LinkedIn password, so it cannot write the password to the log.
+
 # LeadBridge 1.0.42 (connecting a LinkedIn account: the two fields are found on the real page)
 
 Connecting a real LinkedIn account stopped on the first field. LinkedIn's sign-in page now puts a hidden autofill copy of the email field and of the password field in front of the real ones: same autocomplete attribute, a generated id, 0 by 0 on screen. The app took the first element its selector matched and then waited for it to become visible, so the connect dialog stopped after 25 seconds with a raw Playwright message ("locator.waitFor: Timeout 25000ms exceeded ... resolved to hidden <input ...>") where a sentence for the user should have been. That page also has no #username, no #password and no form any more: the ids are generated on every render (they looked like _R_e3ppth79phij2j96_), and the page is served in the visitor's language.
