@@ -1,6 +1,6 @@
 {
   "name": "leadbridge",
-  "version": "1.0.44",
+  "version": "1.0.45",
   "description": "LeadBridge",
   "scripts": {
     "start": "node app/server.js",

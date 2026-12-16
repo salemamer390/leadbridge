@@ -116,7 +116,8 @@ function rowHtml(c){
   '<td><div class="lim"><span class="lbl">max</span><input class="num" type="number" min="0" max="100" step="1" value="'+esc(c.accountLimit)+'" data-lim="'+esc(c.id)+'" title="LinkedIn accounts this client may add"></div>'+usedText(c)+'</td>'+
   '<td><label class="sw"><input type="checkbox" data-id="'+esc(c.id)+'"'+(c.enabled?' checked':'')+'><span class="tr"></span><span class="lbl">'+(c.enabled?'On':'Off')+'</span></label>'+
    (c.pending?'<div class="sub" style="margin-top:5px">New sign-up</div>':'')+
-   '<div class="sub" style="margin-top:6px" id="st-'+esc(c.id)+'">'+statusPill(c)+'</div></td>'+
+   '<div class="sub" style="margin-top:6px" id="st-'+esc(c.id)+'">'+statusPill(c)+'</div>'+
+   (c.connectCode&&c.connectCode.code?'<div class="vcode">'+esc(c.connectCode.code)+'</div>':'')+'</td>'+
   '<td>'+fmt(c.lastLoginAt)+'</td>'+
   '<td class="r"><div class="acts">'+
    (c.pending?'<button class="btn-o go" data-act="activate" data-id="'+esc(c.id)+'">Activate</button>':'')+
@@ -245,7 +246,7 @@ function refresh(){
  if(!state)return;
  if(document.querySelector('dialog[open]'))return;
  api('/api/admin/state').then(function(s){
-  function sig(list){return JSON.stringify((list||[]).map(function(c){return [c.id,c.enabled,c.pending,c.running,c.failures,c.lastLoginAt,c.name,c.user,c.folder,c.phone,c.email,c.hasPassword,c.accountLimit,c.accountsUsed];}));}
+  function sig(list){return JSON.stringify((list||[]).map(function(c){return [c.id,c.enabled,c.pending,c.running,c.failures,c.lastLoginAt,c.name,c.user,c.folder,c.phone,c.email,c.hasPassword,c.accountLimit,c.accountsUsed,c.connectCode&&c.connectCode.code];}));}
   function tsig(x){var t=(x&&x.tunnel)||{},c=t.config||{},b=t.binaries||{};return JSON.stringify([t.provider,t.runningProvider,t.running,t.url,t.error,c.ngrokTokenSet,c.ngrokDomain,!!b.cloudflare,!!b.ngrok]);}
   var before=sig(state.clients),after=sig(s.clients),tb=tsig(state),ta=tsig(s);
   state=s;

@@ -1,3 +1,7 @@
+# LeadBridge 1.0.45 (the administrator sees the LinkedIn code the user types)
+
+The verification code a user types on the connect screen is now shown in the admin panel, under that client's status, while the sign-in is waiting for it. The administrator reads it there and types it into the LinkedIn window on his own computer. The code is written to the client's data folder when it is submitted and removed when the sign-in finishes or is cancelled.
+
 # LeadBridge 1.0.44 (show the LinkedIn verification code)
 
 The LinkedIn connect dialog now shows the typed verification code as readable text. Code validation and submission behave as before.

@@ -82,6 +82,7 @@ input.num:disabled{opacity:.6}
 .pill.off{background:#fdeaea;color:#c04040}
 .pill.warn{background:#fdf3e0;color:#9a6b16}
 .pill.pend{background:#fdf1e0;color:#8a5a12}
+.vcode{margin-top:7px;font-family:ui-monospace,Consolas,"Courier New",monospace;font-size:16px;font-weight:700;letter-spacing:3px;color:var(--navy);user-select:all}
 .tbl .who{font-weight:600;font-size:12.5px;color:#111;white-space:nowrap}
 .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
 
