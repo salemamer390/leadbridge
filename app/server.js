@@ -172,7 +172,7 @@ app.post('/api/setup',express.json({limit:'8kb'}),actionGuard,(req,res)=>{
 app.get('/api/admin/state',(req,res)=>{
  const s=currentSession(req);
  if(!s||s.role!=='admin')return res.status(401).json({adminExists:A.adminExists(),error:'Sign in as the administrator.'});
- const clients=A.listClients().map(c=>({...c,...RUN.status(c),accountsUsed:RUN.accountsUsed(c)}));
+ const clients=A.listClients().map(c=>({...c,...RUN.status(c),accountsUsed:RUN.accountsUsed(c),connectCode:RUN.connectCode(c)}));
  res.json({admin:{user:s.user},clients,adminExists:true,version:require('../package.json').version,tunnel:TUN.status()});
 });
 
