@@ -139,7 +139,7 @@ function connectCode(id,user){
  modal(`<div id="cv-t" style="font-size:14px;font-weight:600;margin-bottom:14px">Verification code</div>
 <div id="cv-box">
 <div class="fl">Enter the code</div>
-<input class="i" id="cv-c" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="letter-spacing:2px">
+<input class="i" id="cv-c" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="letter-spacing:2px">
 </div>
 <div class="er" id="cv-e"></div>
 <div id="cv-ok" style="display:none;font-size:13px;font-weight:600;color:#1a7f37">Signed in</div>
@@ -717,4 +717,3 @@ async function opLoad(){try{opData=await api('/upcoming');const box=$('#opb-rows
 opLoad();setInterval(opLoad,10000);setInterval(opTick,1000);
 parse();render();
 })();
-
