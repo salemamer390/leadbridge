@@ -20,7 +20,13 @@ module.exports=function createOutreachApp(opts){
   next();
  }
  // A client may only add as many LinkedIn accounts as the administrator allows.
- if(typeof opts.accountCap==='function')app.use('/api/outreach/accounts/connect',opts.accountCap);
+ // The cap is checked on the one request that starts a new account. The screens
+ // that finish that same sign-in (code, status, cancel) do not add an account, so
+ // they are not capped: the account being connected is already in the list.
+ if(typeof opts.accountCap==='function')app.use((req,res,next)=>{
+  if(req.method==='POST'&&req.path==='/api/outreach/accounts/connect')return opts.accountCap(req,res,next);
+  next();
+ });
  app.use(express.static(path.join(paths.ROOT,'public')));
  app.get('/',(req,res)=>res.redirect('/outreach.html'));
  require('../lib/outreach-api')(app,feedGuard);
