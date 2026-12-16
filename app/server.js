@@ -9,6 +9,7 @@
 // shared with another client's.
 const express=require('express'),path=require('path'),http=require('http'),fs=require('fs');
 const paths=require('../lib/paths'),A=require('../lib/auth'),RUN=require('../lib/client-runner'),TUN=require('../lib/tunnel');
+const log=require('../lib/outreach-log');   // data/outreach-debug.log, plus the terminal for errors
 const PORT=parseInt(process.env.PORT||'3300',10);
 const GATE=path.join(__dirname,'gate');
 const COOKIE='lb_sid';
@@ -254,13 +255,14 @@ app.post('/api/admin/password',express.json({limit:'16kb'}),actionGuard,adminOnl
  }catch(e){res.status(400).json({error:e.message});}
 });
 
-// ---------- public link (tunnel). Nothing here runs until the administrator
-// presses Start, so no internet or a missing tunnel program never affects the
-// local app; the panel shows what went wrong instead.
+// ---------- public link (tunnel). The Start button and the automatic start at
+// boot run the same start() call. Nothing here can stop the local app: a tunnel
+// that fails only sets the error the panel shows.
 app.post('/api/admin/tunnel/config',express.json({limit:'8kb'}),actionGuard,adminOnly,(req,res)=>{
  try{
   const b=req.body||{},patch={};
   if(b.provider!==undefined)patch.provider=b.provider==='ngrok'?'ngrok':'cloudflare';
+  if(b.autoStart!==undefined)patch.autoStart=!!b.autoStart;
   if(b.clearToken)patch.ngrokToken='';
   if(b.ngrokToken!==undefined){const t=String(b.ngrokToken).trim();if(t)patch.ngrokToken=t;}
   if(b.ngrokDomain!==undefined){
@@ -352,6 +354,24 @@ function boot(){
    catch(e){console.error('LeadBridge: the app for '+c.name+' ('+c.user+') did not start: '+e.message);}
   }
  })();
+ autoStartTunnel();
+}
+
+// The public link, brought up by the same call the Start public link button
+// makes. Never awaited and never thrown onwards: a tunnel that cannot start is
+// written to the log and shown in the panel, and the local app keeps working.
+function autoStartTunnel(){
+ let cfg;
+ try{cfg=TUN.publicConfig();}
+ catch(e){log.error('Public link: could not read the setting - '+String(e&&e.message||e));return;}
+ if(!cfg.autoStart){log.info('Public link: automatic start is off in the admin panel; the tunnel was not started.');return;}
+ const provider=cfg.provider==='ngrok'?'ngrok':'cloudflare';
+ log.info('Public link: starting the '+provider+' tunnel automatically (the admin panel can switch this off).');
+ TUN.start(provider,PORT).then(t=>{
+  log.info('Public link: the '+provider+' tunnel is up at '+t.url);
+ }).catch(e=>{
+  log.error('Public link: the '+provider+' tunnel did not start - '+String(e&&e.message||e)+' The admin panel shows this, and Start public link can be pressed again once the cause is fixed.');
+ });
 }
 
 let closing=false;
