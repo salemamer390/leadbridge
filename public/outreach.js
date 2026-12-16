@@ -20,7 +20,7 @@ document.addEventListener('mouseover',e=>{const t=e.target.closest('[data-tip]')
 document.addEventListener('mouseout',e=>{if(!e.relatedTarget||!e.relatedTarget.closest||!e.relatedTarget.closest('[data-tip]'))tip.style.display='none';});
 // ---------- overlay / drawer / modal
 let busyUI=false;
-function closeAll(){$('#ov').classList.remove('show');$('#dr').classList.remove('show');$('#ov').innerHTML='';busyUI=false;}
+function closeAll(){cnStop();$('#ov').classList.remove('show');$('#dr').classList.remove('show');$('#ov').innerHTML='';busyUI=false;}
 function drawer(html){busyUI=true;$('#dr').innerHTML=html;$('#ov').innerHTML='';$('#ov').classList.add('show');$('#dr').classList.add('show');}
 function modal(html,w){busyUI=true;$('#dr').classList.remove('show');$('#ov').innerHTML='<div class="mod" style="width:'+(w||420)+'px">'+html+'</div>';$('#ov').classList.add('show');}
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeAll();});
@@ -90,13 +90,13 @@ function pAcc(){
  ${A.length?`<div style="display:flex;align-items:center;padding:19px 24px 0 24px;justify-content:space-between"><div style="display:flex;gap:14px"><div class="sel" style="width:147px;height:37px;color:#999"><i class="bi bi-search me-2"></i><input class="bare" id="aq-t" placeholder="Search senders" value="${esc(aQ.text)}"></div><div class="sel" style="width:173px;height:37px"><span class="sl">${{all:'All',connected:'Connected',connecting:'Connecting',needs_check:'Needs check'}[aQ.st]}</span><i class="bi bi-chevron-down"></i><select class="ovsel" id="aq-s">${[['all','All'],['connected','Connected'],['connecting','Connecting'],['needs_check','Needs check']].map(([v,l])=>opt(v,l,aQ.st)).join('')}</select></div></div><span class="bb" id="a-new" style="height:38px;border-radius:5px"><i class="bi bi-linkedin"></i>Connect account</span></div>
  <table class="at" style="width:100%;margin-top:14px;border-top:1px solid #e6e9ee"><thead><tr style="text-align:left"><th style="padding-left:13px">LinkedIn Account</th><th>Status</th><th>Sending limits</th><th></th><th></th></tr></thead><tbody>${F.map(a=>{const L=a.limits;
  const stc=a.state==='connecting'?`<span style="color:#555;font-weight:600;font-size:11px"><i class="bi bi-arrow-left-right me-2"></i>Connecting <i class="bi bi-question-circle ms-1" style="color:#888"></i></span>`:a.halted||a.state==='needs_check'?`<span class="pill bad">Needs check</span><div class="er" style="margin-top:4px">${esc((a.halted||{}).reason||'')}</div>`:`<span class="cpl"><i class="bi bi-send me-1"></i>In ${a.campaigns} campaign${a.campaigns===1?'':'s'}</span>`;
- return `<tr${a.state==='connecting'?' style="background:#f6f7f9"':''}><td style="width:331px"><div style="display:flex;align-items:center">${av(a.name,24,a.photo)}<div style="line-height:1.25"><b style="font-weight:600;color:#222">${esc(a.name)}</b>${a.external?'<div style="font-size:10.5px;color:#666"><i class="bi bi-linkedin" style="color:#c9a227"></i> Existing Chrome profile</div>':''}</div></div></td><td style="width:189px">${stc}</td>
+ return `<tr${a.state==='connecting'?' style="background:#f6f7f9"':''}><td style="width:331px"><div style="display:flex;align-items:center">${av(a.name,24,a.photo)}<div style="line-height:1.25"><b style="font-weight:600;color:#222">${esc(a.name)}</b></div></div></td><td style="width:189px">${stc}</td>
  <td style="width:332px"><span class="lm"><i class="bi bi-link-45deg"></i> ${L.connPerDay}/day</span><span class="lm"><i class="bi bi-envelope"></i> ${L.msgPerDay}/day</span><span class="lm"><i class="bi bi-linkedin"></i> —</span></td>
  <td style="white-space:nowrap">${a.state==='connecting'?`<span class="bb btn-s" data-fin="${a.id}">Done, save account</span>`:`<span class="cfg" data-cfg="${a.id}"><i class="bi bi-gear"></i>Configure limits</span>`}</td><td style="text-align:right;width:40px"><i class="bi bi-three-dots-vertical" data-dots="${a.id}" style="cursor:pointer"></i></td></tr>`;}).join('')||'<tr><td colspan="5" style="text-align:center;padding:30px;color:#777">No senders match.</td></tr>'}</tbody></table>`:
  `<div style="text-align:right;padding:20px 24px 0 0"><span class="bb" id="a-new" style="height:38px;border-radius:5px"><i class="bi bi-linkedin"></i>Connect account</span></div>
  <div style="text-align:center;margin-top:68px"><div style="position:relative;width:132px;height:132px;margin:0 auto;border-radius:50%;background:#eef2fb"><div style="position:absolute;left:36px;top:20px;width:60px;height:60px;border-radius:50%;background:#fff"></div><div style="position:absolute;left:10px;top:86px;width:112px;height:30px;border-radius:50%;background:#fff"></div><div style="position:absolute;left:90px;top:88px;width:62px;height:62px;border-radius:50%;background:#0F223E;color:#fff;display:grid;place-items:center;font-size:26px"><i class="bi bi-link-45deg"></i></div></div>
  <div style="margin-top:56px;font-weight:700;font-size:14px;color:#222">You have no LinkedIn accounts yet.</div><div style="font-size:11px;font-weight:600;color:#555;margin-top:2px">Click on 'Connect account' to start.</div></div>`}</div>`;
- $('#a-new').onclick=connectChoose;
+ $('#a-new').onclick=()=>connectStart();
  const qt=$('#aq-t');if(qt){qt.oninput=e=>{aQ.text=e.target.value;const p=e.target.selectionStart;pAcc();const n=$('#aq-t');n.focus();n.selectionStart=n.selectionEnd=p;};$('#aq-s').onchange=e=>{aQ.st=e.target.value;pAcc();};}
  $$('[data-cfg]').forEach(b=>b.onclick=()=>cfgDrawer(b.dataset.cfg));
  $$('[data-fin]').forEach(b=>b.onclick=()=>finishAcc(b.dataset.fin));
@@ -106,22 +106,94 @@ function pAcc(){
   if(a.state!=='connecting')it.push(['Configure limits',()=>cfgDrawer(a.id)]);
   if(a.state!=='connecting')it.push(['Setup schedule',()=>cfgDrawer(a.id,'sch')]);
   it.push(['Delete account',()=>delAcc(a),'#d03b34']);dotsMenu(b,it);});}
-function delAcc(a){modal(`<div style="font-size:14px;font-weight:600;margin-bottom:10px">Delete ${esc(a.name)}?</div><div style="font-size:12px;line-height:1.7">${a.external?'This removes the account from the tool only. Your existing Chrome profile folder is not deleted. This cannot be undone.':'This deletes the account and its own Chrome profile (sign-in and extensions). This cannot be undone.'}</div><div class="d-flex" style="gap:10px;margin-top:20px"><span class="bo" id="m-no" style="flex:1;justify-content:center">Cancel</span><span class="bb" id="m-yes" style="flex:1;justify-content:center;background:#d03b34">Delete permanently</span></div>`);$('#m-no').onclick=closeAll;$('#m-yes').onclick=async()=>{await api('/accounts/delete',{id:a.id});closeAll();render();};}
-function connectChoose(){
- modal(`<div style="font-size:14px;font-weight:600;margin-bottom:12px">Connect account</div>
- <label class="cb2" style="align-items:flex-start"><input type="radio" name="cm-mode" value="new" checked><span><b>New Chrome window</b><br><span style="font-size:11px;color:#666">Opens a fresh Chrome with its own profile. You sign in once.</span></span></label>
- <label class="cb2" style="align-items:flex-start;margin-top:8px"><input type="radio" name="cm-mode" value="existing"><span><b>Use an existing Chrome profile folder</b><br><span style="font-size:11px;color:#666">Use a LinkedIn session that is already signed in.</span></span></label>
- <div id="cm-ex" style="display:none;margin-top:10px"><div class="fl">Chrome profile folder</div><input class="i" id="cm-path" dir="ltr" placeholder="D:\\wuzzuf-apply-helper\\Job-Seeker-v4-4-13-rc\\chrome-profile"><div style="margin-top:6px"><span class="bo btn-s" id="cm-sug">Use the Job Seeker folder (suggested)</span></div>
- <div class="fl" style="margin-top:10px">Remote debugging port (optional)</div><input class="i" id="cm-port" dir="ltr" placeholder="e.g. 9222" style="width:140px">
- <div style="font-size:11px;color:#666;margin-top:8px;line-height:1.6">If that Chrome is already open with a remote debugging port, enter the port and the tool will attach to the open window. If it is open without one, close it first: Chrome cannot share a profile folder between two processes. Deleting the account here never deletes this folder.</div></div>
- <div class="er" id="cm-e"></div><div class="d-flex" style="gap:10px;margin-top:18px"><span class="bo" id="cm-x" style="flex:1;justify-content:center">Cancel</span><span class="bb" id="cm-go" style="flex:2;justify-content:center">Continue</span></div>`,470);
- $$('[name=cm-mode]').forEach(r=>r.onchange=()=>{$('#cm-ex').style.display=$('[name=cm-mode]:checked').value==='existing'?'block':'none';});
- $('#cm-x').onclick=closeAll;
- $('#cm-sug').onclick=()=>{$('#cm-path').value=$('#cm-path').placeholder;};
- $('#cm-go').onclick=async()=>{const ex=$('[name=cm-mode]:checked').value==='existing';const body=ex?{profilePath:$('#cm-path').value.trim(),port:$('#cm-port').value.trim()}:{};if(ex&&!body.profilePath){$('#cm-e').textContent='Enter the Chrome profile folder.';return;}$('#cm-go').classList.add('dis');try{const a=await api('/accounts/connect',body);closeAll();await render();connectModal(a.id,ex);}catch(e){$('#cm-e').textContent=e.message;$('#cm-go').classList.remove('dis');render();}};}
-function connectModal(id,ex){
- modal((ex?`<div style="font-size:14px;font-weight:600;margin-bottom:12px">Connect LinkedIn account</div><div style="font-size:12px;line-height:1.8">The existing Chrome profile was attached in a new tab.<br>1) Make sure LinkedIn is signed in in that tab (sign in if asked).<br>2) When you are done, press the button.</div>`:`<div style="font-size:14px;font-weight:600;margin-bottom:12px">Connect LinkedIn account</div><div style="font-size:12px;line-height:1.8">A Chrome window opened on the LinkedIn sign-in page.<br>1) Sign in (and enter the code if asked).<br>2) Install your VPN extension inside this window if you want.<br>3) When you are done, press the button. The window stays open until you do.</div>`)+`<div class="er" id="cm-err"></div><div class="d-flex" style="gap:10px;margin-top:18px"><span class="bo" id="cm-later" style="flex:1;justify-content:center">Later</span><span class="bb" id="cm-ok" style="flex:2;justify-content:center">Done, save account</span></div>`,440);
- $('#cm-later').onclick=closeAll;$('#cm-ok').onclick=()=>finishAcc(id,true);}
+function delAcc(a){modal(`<div style="font-size:14px;font-weight:600;margin-bottom:10px">Delete ${esc(a.name)}?</div><div style="font-size:12px;line-height:1.7">This deletes the account and its own Chrome profile (sign-in and extensions). This cannot be undone.</div><div class="d-flex" style="gap:10px;margin-top:20px"><span class="bo" id="m-no" style="flex:1;justify-content:center">Cancel</span><span class="bb" id="m-yes" style="flex:1;justify-content:center;background:#d03b34">Delete permanently</span></div>`);$('#m-no').onclick=closeAll;$('#m-yes').onclick=async()=>{await api('/accounts/delete',{id:a.id});closeAll();render();};}
+let cnPoll=null,cnId=null,cnUser='';
+function cnStop(){if(cnPoll){clearInterval(cnPoll);cnPoll=null;}}
+function connectStart(errMsg,user){
+ cnStop();cnId=null;
+ modal(`<div style="font-size:14px;font-weight:600;margin-bottom:14px">Connect LinkedIn account</div>
+<div class="fl">LinkedIn username or email</div>
+<input class="i" id="cn-u" autocomplete="off" spellcheck="false" value="${esc(user||'')}">
+<div class="fl" style="margin-top:12px">Password</div>
+<input class="i" id="cn-p" type="password" autocomplete="off">
+<div class="er" id="cn-e">${esc(errMsg||'')}</div>
+<div class="d-flex" style="gap:10px;margin-top:18px">
+<span class="bo" id="cn-x" style="flex:1;justify-content:center">Cancel</span>
+<span class="bb" id="cn-go" style="flex:2;justify-content:center">Continue</span>
+</div>`,420);
+ $('#cn-x').onclick=()=>{cnStop();closeAll();};
+ $('#cn-u').onkeydown=e=>{if(e.key==='Enter')$('#cn-p').focus();};
+ $('#cn-p').onkeydown=e=>{if(e.key==='Enter')$('#cn-go').click();};
+ $('#cn-go').onclick=async()=>{
+  const u=$('#cn-u').value.trim(),p=$('#cn-p').value;
+  if(!u){$('#cn-e').textContent='Enter your LinkedIn username or email.';return;}
+  if(!p){$('#cn-e').textContent='Enter your password.';return;}
+  $('#cn-go').classList.add('dis');
+  try{const a=await api('/accounts/connect',{username:u,password:p});$('#cn-p').value='';connectCode(a.id,u);}
+  catch(e){$('#cn-p').value='';$('#cn-e').textContent=e.message;$('#cn-go').classList.remove('dis');}
+ };
+ setTimeout(()=>{const f=$('#cn-u');if(!f)return;(f.value?$('#cn-p'):f).focus();},60);
+}
+function connectCode(id,user){
+ cnStop();cnId=id;cnUser=user||'';
+ modal(`<div id="cv-t" style="font-size:14px;font-weight:600;margin-bottom:14px">Verification code</div>
+<div id="cv-box">
+<div class="fl">Enter the code</div>
+<input class="i" id="cv-c" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="letter-spacing:2px">
+</div>
+<div class="er" id="cv-e"></div>
+<div id="cv-ok" style="display:none;font-size:13px;font-weight:600;color:#1a7f37">Signed in</div>
+<div id="cv-step" style="display:none;font-size:12.5px;font-weight:600;color:#444"></div>
+<div class="d-flex" style="gap:10px;margin-top:18px">
+<span class="bo" id="cv-x" style="flex:1;justify-content:center">Close</span>
+<span class="bb" id="cv-go" style="flex:2;justify-content:center">Continue</span>
+</div>`,420);
+ const c=$('#cv-c');
+ if(c)c.oninput=e=>{e.target.value=String(e.target.value).replace(/\s+/g,'').replace(/[^0-9]/g,'').slice(0,8);};
+ $('#cv-x').onclick=()=>{cnStop();closeAll();render();};
+ $('#cv-go').onclick=async()=>{
+  const b=$('#cv-go');
+  if(b.dataset.retry){b.dataset.retry='';b.textContent='Continue';const st=$('#cv-step');if(st)st.style.display='none';const tt=$('#cv-t');if(tt)tt.textContent='Verification code';const x=$('#cv-x');if(x)x.style.flex='1';cnStop();cnPoll=setInterval(cnCheck,1500);return;}
+  const code=String(c?c.value:'').replace(/\s+/g,'');
+  if(!/^\d{4,8}$/.test(code)){$('#cv-e').textContent='Enter the 4 to 8 digit code.';return;}
+  b.classList.add('dis');
+  try{const s=await api('/accounts/connect/code',{id:cnId,code});cnApply(s);}catch(e){$('#cv-e').textContent=e.message;b.classList.remove('dis');}
+ };
+ cnPoll=setInterval(cnCheck,1500);
+ setTimeout(()=>{if($('#cv-c'))$('#cv-c').focus();},60);
+}
+async function cnCheck(){
+ if(!cnId)return;
+ try{const s=await api('/accounts/connect/status?id='+encodeURIComponent(cnId));cnApply(s);}catch(e){}
+}
+function cnApply(s){
+ if(!s)return;
+ if(s.state==='signedin'){
+  cnStop();cnId=null;
+  const box=$('#cv-box');if(box)box.style.display='none';
+  const ok=$('#cv-ok');if(ok)ok.style.display='block';
+  const go=$('#cv-go');if(go)go.style.display='none';
+  const tt=$('#cv-t');if(tt)tt.textContent='Connect LinkedIn account';
+  const x=$('#cv-x');if(x){x.textContent='Close';x.style.flex='2';}
+  setTimeout(()=>{closeAll();render();},1200);
+  return;
+ }
+ if(s.state==='code'){const box=$('#cv-box');if(box)box.style.display='block';return;}
+ if(s.state==='challenge'){
+  cnStop();
+  const box=$('#cv-box');if(box)box.style.display='none';
+  const tt=$('#cv-t');if(tt)tt.textContent='Connect LinkedIn account';
+  const st=$('#cv-step');if(st){st.textContent='LinkedIn needs you to finish signing in yourself.';st.style.display='block';}
+  const go=$('#cv-go');if(go){go.textContent='Check again';go.dataset.retry='1';go.classList.remove('dis');}
+  return;
+ }
+ if(s.state==='error'||s.state==='closed'){
+  cnStop();
+  const msg=s.state==='error'?(s.message||'LinkedIn did not accept the sign-in.'):'Sign-in did not finish.';
+  const id=cnId,user=cnUser;cnId=null;
+  api('/accounts/connect/cancel',{id}).catch(()=>{}).then(()=>{connectStart(msg,user);});
+ }
+}
 async function finishAcc(id,inModal){const b=$('#cm-ok');if(b)b.classList.add('dis');try{await api('/accounts/finish',{id});closeAll();toast('Account saved.');}catch(e){if(inModal){$('#cm-err').textContent=e.message;if(b)b.classList.remove('dis');return;}toast(e.message,7000);}render();}
 function cfgDrawer(id,view){
  const a=ST.accounts.find(x=>x.id===id);if(!a)return;view=view||'lim';
