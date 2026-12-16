@@ -2,7 +2,7 @@
 // It is mounted by a client's own app process (app/client-server.js); the data
 // folder it reads comes from lib/paths.js, which that process sets to the
 // client's folder before this file loads.
-const express=require('express'),path=require('path'),paths=require('../lib/paths');
+const express=require('express'),path=require('path'),paths=require('../lib/paths'),origins=require('../lib/allowed-origins');
 module.exports=function createOutreachApp(opts){
  opts=opts||{};
  const app=express();
@@ -13,7 +13,9 @@ module.exports=function createOutreachApp(opts){
   if(req.method==='POST'){
    if(req.get('X-Feed-Action')!=='1')return res.status(403).json({error:'Invalid request.'});
    const o=req.get('Origin');
-   if(o&&!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o))return res.status(403).json({error:'Invalid origin.'});
+   // localhost and 127.0.0.1 always pass; any other address must be listed in
+   // OUTREACH_ALLOWED_ORIGINS (default https://app.odirhr.com, the public link).
+   if(o&&!origins.isAllowedOrigin(o))return res.status(403).json({error:'Invalid origin.'});
   }
   next();
  }
