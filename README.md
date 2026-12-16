@@ -1,3 +1,7 @@
+# LeadBridge 1.0.44 (show the LinkedIn verification code)
+
+The LinkedIn connect dialog now shows the typed verification code as readable text. Code validation and submission behave as before.
+
 # LeadBridge 1.0.43 (hide raw errors when LinkedIn sign-in finishes)
 
 If LinkedIn signed in but the app failed while finishing the account, the connect dialog could still show a raw technical error. It now shows one plain sentence instead. The technical exception, including its stack, is written to data\outreach-debug.log. This finishing step never receives or stores the LinkedIn password, so it cannot write the password to the log.
