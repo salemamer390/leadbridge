@@ -1,13 +1,13 @@
 {
   "name": "leadbridge",
-  "version": "1.0.46",
+  "version": "1.0.47",
   "description": "LeadBridge",
   "scripts": {
     "start": "node app/server.js",
     "test": "node e2e/outreach-test.js"
   },
   "dependencies": {
-    "express": "^4.21.0",
+    "express": "^4.22.3",
     "playwright": "^1.48.0"
   }
 }
