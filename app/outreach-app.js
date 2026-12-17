@@ -3,6 +3,7 @@
 // folder it reads comes from lib/paths.js, which that process sets to the
 // client's folder before this file loads.
 const express=require('express'),path=require('path'),paths=require('../lib/paths'),origins=require('../lib/allowed-origins');
+const BODY=require('../lib/body-guard'); // the answer to a request body that cannot be read
 module.exports=function createOutreachApp(opts){
  opts=opts||{};
  const app=express();
@@ -30,5 +31,8 @@ module.exports=function createOutreachApp(opts){
  app.use(express.static(path.join(paths.ROOT,'public')));
  app.get('/',(req,res)=>res.redirect('/outreach.html'));
  require('../lib/outreach-api')(app,feedGuard);
+ // Last: a JSON body that could not be read is answered here with one short
+ // sentence and one line in this client's debug log, never with a stack.
+ app.use(BODY.jsonErrors('client app'));
  return app;
 };

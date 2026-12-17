@@ -9,6 +9,7 @@
 // shared with another client's.
 const express=require('express'),path=require('path'),http=require('http'),fs=require('fs');
 const paths=require('../lib/paths'),A=require('../lib/auth'),RUN=require('../lib/client-runner'),TUN=require('../lib/tunnel');
+const log=require('../lib/outreach-log'),BODY=require('../lib/body-guard'); // the debug log, and the answer to a body that cannot be read
 const PORT=parseInt(process.env.PORT||'3300',10);
 const GATE=path.join(__dirname,'gate');
 const COOKIE='lb_sid';
@@ -320,6 +321,14 @@ app.use(async(req,res)=>{
  up.setTimeout(0);
  req.pipe(up);
 });
+
+// ---------- a request whose JSON body could not be read (not JSON, JSON that
+// stops in the middle, too large, wrong encoding) is answered with the app's own
+// one-line message, and one line goes to data\outreach-debug.log. Without this,
+// Express prints body-parser's stack into the console window and answers with a
+// page of that stack. It is registered after every route, so it sees exactly the
+// errors the routes could not handle, and it never runs for a body that parsed.
+app.use(BODY.jsonErrors('gateway'));
 
 // ---------- start
 const server=app.listen(PORT,'127.0.0.1',()=>{
