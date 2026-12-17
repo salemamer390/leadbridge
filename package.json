@@ -7,7 +7,7 @@
     "test": "node e2e/outreach-test.js"
   },
   "dependencies": {
-    "express": "^4.22.3",
+    "express": "^4.21.0",
     "playwright": "^1.48.0"
   }
 }
